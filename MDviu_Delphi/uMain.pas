@@ -28,6 +28,7 @@ type
     BtnReload: TSpeedButton;
     BtnPrint: TSpeedButton;
     BtnExportPdf: TSpeedButton;
+    BtnEdit: TSpeedButton;
     ChkNewWindow: TCheckBox;
     ChkHtml: TCheckBox;
     ChkWrap: TCheckBox;
@@ -40,6 +41,7 @@ type
     ActBack: TAction;
     ActScrollTop: TAction;
     ActReload: TAction;
+    ActEdit: TAction;
     ActPrint: TAction;
     ActExportPdf: TAction;
     OpenDialog1: TOpenDialog;
@@ -62,6 +64,7 @@ type
     procedure ActBackExecute(Sender: TObject);
     procedure ActScrollTopExecute(Sender: TObject);
     procedure ActReloadExecute(Sender: TObject);
+    procedure ActEditExecute(Sender: TObject);
     procedure ActPrintExecute(Sender: TObject);
     procedure ActExportPdfExecute(Sender: TObject);
   private
@@ -84,6 +87,7 @@ type
     function ImageMatchEvaluator(const AMatch: TMatch): string;
     function ReadWebFile(const AFileName: string): string;
     procedure LaunchNewMDviuWindow(const AFilePath: string);
+    procedure OpenInExternalEditor(const AFilePath: string);
     procedure OpenRelatedMdFile(const AHref: string);
     procedure OpenFile(const APath: string);
     procedure ApplyPageColors;
@@ -753,6 +757,46 @@ begin
   ShellExecute(0, 'open', PChar(ParamStr(0)), PChar('"' + AFilePath + '"'), nil, SW_SHOWNORMAL);
 end;
 
+// Botao "Editar"/Ctrl+E — abre o arquivo atual num editor de texto externo
+// (o MDviu so visualiza, nao edita). Tenta o Notepad++ primeiro, nas duas
+// pastas padrao de instalacao do Windows (64 e 32 bits); se nao achar, usa
+// o editor associado a extensao ".txt" do Windows (normalmente o Bloco de
+// Notas) — fixo em ".txt", NAO a extensao do arquivo atual, porque um .md
+// pode estar associado ao proprio MDviu (ver "Abrir com" no MDviu.md), o
+// que reabriria aqui em vez de editar.
+procedure TFormMain.OpenInExternalEditor(const AFilePath: string);
+var
+  NppPaths: array[0..1] of string;
+  I: Integer;
+  EditorPath: string;
+  Buf: array[0..MAX_PATH] of Char;
+begin
+  EditorPath := '';
+
+  NppPaths[0] := GetEnvironmentVariable('ProgramFiles') + '\Notepad++\notepad++.exe';
+  NppPaths[1] := GetEnvironmentVariable('ProgramFiles(x86)') + '\Notepad++\notepad++.exe';
+  for I := Low(NppPaths) to High(NppPaths) do
+    if TFile.Exists(NppPaths[I]) then
+    begin
+      EditorPath := NppPaths[I];
+      Break;
+    end;
+
+  if EditorPath = '' then
+  begin
+    // FindExecutable usa so a extensao do nome pra achar o programa
+    // associado no registro — "x.txt" nao precisa existir de verdade.
+    FillChar(Buf, SizeOf(Buf), 0);
+    if FindExecutable('x.txt', '', Buf) > 32 then
+      EditorPath := Buf;
+  end;
+
+  if EditorPath = '' then
+    EditorPath := 'notepad.exe'; // sempre existe no Windows, resolve pelo PATH
+
+  ShellExecute(0, 'open', PChar(EditorPath), PChar('"' + AFilePath + '"'), nil, SW_SHOWNORMAL);
+end;
+
 procedure TFormMain.EdgeBrowser1PrintToPDFCompleted(Sender: TCustomEdgeBrowser;
   ErrorCode: HResult; IsSuccessful: Boolean);
 begin
@@ -767,6 +811,19 @@ end;
 procedure TFormMain.ActReloadExecute(Sender: TObject);
 begin
   RenderCurrentFile;
+end;
+
+// Ctrl+E / botao "Editar" — abre o arquivo atual num editor de texto
+// externo (ver OpenInExternalEditor), pra mudancas que o MDviu nao faz.
+procedure TFormMain.ActEditExecute(Sender: TObject);
+begin
+  if FCurrentMDPath = '' then
+  begin
+    ShowMessage('Nenhum arquivo aberto.');
+    Exit;
+  end;
+
+  OpenInExternalEditor(FCurrentMDPath);
 end;
 
 // Ctrl+P — abre a tela de impressao nativa do navegador (com preview), onde

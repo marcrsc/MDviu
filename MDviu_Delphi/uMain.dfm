@@ -31,7 +31,7 @@ object FormMain: TFormMain
       Caption = 'Estilo'
     end
     object LblWrap: TLabel
-      Left = 702
+      Left = 692
       Top = 9
       Width = 38
       Height = 13
@@ -51,7 +51,7 @@ object FormMain: TFormMain
       OnClick = LblCheckClick
     end
     object LblNewWindow: TLabel
-      Left = 778
+      Left = 768
       Top = 9
       Width = 32
       Height = 13
@@ -71,7 +71,7 @@ object FormMain: TFormMain
       OnClick = LblCheckClick
     end
     object LblHtml: TLabel
-      Left = 848
+      Left = 838
       Top = 9
       Width = 28
       Height = 13
@@ -91,9 +91,9 @@ object FormMain: TFormMain
       OnClick = LblCheckClick
     end
     object BtnOpen: TSpeedButton
-      Left = 204
+      Left = 154
       Top = 3
-      Width = 72
+      Width = 66
       Height = 24
       Hint = 'Abre outro arquivo (Ctrl+O).'
       Caption = 'Abrir...'
@@ -110,11 +110,11 @@ object FormMain: TFormMain
       OnClick = ActOpenExecute
     end
     object BtnBack: TSpeedButton
-      Left = 282
+      Left = 226
       Top = 3
-      Width = 72
+      Width = 66
       Height = 24
-      Hint = 
+      Hint =
         'Volta ao arquivo anterior, na mesma posicao de rolagem (Alt+Back' +
         'space).'
       Caption = 'Voltar'
@@ -131,9 +131,9 @@ object FormMain: TFormMain
       OnClick = ActBackExecute
     end
     object BtnScrollTop: TSpeedButton
-      Left = 360
+      Left = 298
       Top = 3
-      Width = 72
+      Width = 66
       Height = 24
       Hint = 'Rola ate o topo do arquivo atual.'
       Caption = 'Topo'
@@ -150,9 +150,9 @@ object FormMain: TFormMain
       OnClick = ActScrollTopExecute
     end
     object BtnReload: TSpeedButton
-      Left = 438
+      Left = 370
       Top = 3
-      Width = 72
+      Width = 66
       Height = 24
       Hint = 'Recarrega o arquivo atual do disco (F5).'
       Caption = 'Atualizar'
@@ -168,10 +168,31 @@ object FormMain: TFormMain
       StyleElements = [seClient, seBorder]
       OnClick = ActReloadExecute
     end
-    object BtnPrint: TSpeedButton
-      Left = 516
+    object BtnEdit: TSpeedButton
+      Left = 442
       Top = 3
-      Width = 72
+      Width = 66
+      Height = 24
+      Hint =
+        'Abre o arquivo atual no Notepad++ (se instalado) ou no editor de' +
+        ' texto padrao do Windows.'
+      Caption = 'Editar'
+      Flat = True
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWhite
+      Font.Height = -12
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
+      ParentShowHint = False
+      ShowHint = True
+      StyleElements = [seClient, seBorder]
+      OnClick = ActEditExecute
+    end
+    object BtnPrint: TSpeedButton
+      Left = 514
+      Top = 3
+      Width = 66
       Height = 24
       Hint = 'Abre a impressao nativa do WebView2 (Ctrl+P).'
       Caption = 'Imprimir'
@@ -188,9 +209,9 @@ object FormMain: TFormMain
       OnClick = ActPrintExecute
     end
     object BtnExportPdf: TSpeedButton
-      Left = 594
+      Left = 586
       Top = 3
-      Width = 72
+      Width = 66
       Height = 24
       Hint = 
         'Salva o arquivo atual como PDF, avisando antes de substituir (Ct' +
@@ -211,7 +232,7 @@ object FormMain: TFormMain
     object ComboStyles: TComboBox
       Left = 41
       Top = 5
-      Width = 150
+      Width = 100
       Height = 23
       Hint = 'Escolhe o estilo visual da pagina: cores, largura e espacamento.'
       Style = csDropDownList
@@ -221,7 +242,7 @@ object FormMain: TFormMain
       OnChange = ComboStylesChange
     end
     object ChkWrap: TCheckBox
-      Left = 682
+      Left = 672
       Top = 9
       Width = 17
       Height = 17
@@ -234,7 +255,7 @@ object FormMain: TFormMain
       OnClick = ChkWrapClick
     end
     object ChkNewWindow: TCheckBox
-      Left = 758
+      Left = 748
       Top = 9
       Width = 17
       Height = 17
@@ -246,7 +267,7 @@ object FormMain: TFormMain
       TabOrder = 2
     end
     object ChkHtml: TCheckBox
-      Left = 828
+      Left = 818
       Top = 9
       Width = 17
       Height = 17
@@ -296,6 +317,11 @@ object FormMain: TFormMain
       Caption = 'Atualizar'
       ShortCut = 116
       OnExecute = ActReloadExecute
+    end
+    object ActEdit: TAction
+      Caption = 'Editar'
+      ShortCut = 16453
+      OnExecute = ActEditExecute
     end
     object ActPrint: TAction
       Caption = 'Imprimir'
