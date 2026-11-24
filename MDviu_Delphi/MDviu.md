@@ -12,6 +12,7 @@ construido em Delphi (RAD Studio 37.0) usando `TEdgeBrowser` (WebView2).
 - [Arquitetura](#arquitetura)
 - [Barra de ferramentas e atalhos](#barra-de-ferramentas-e-atalhos)
 - [Como funcionam os links](#como-funcionam-os-links)
+- [Abrir no editor externo](#abrir-no-editor-externo)
 - [Destaque de texto](#destaque-de-texto)
 - [Html cru opcional](#html-cru-opcional)
 - [Quebras de linha](#quebras-de-linha)
@@ -71,7 +72,7 @@ descrito em [Arquitetura](#arquitetura).
 Projeto Delphi VCL padrao, como feito pela IDE:
 
 - **Interface no Form Designer** (`uMain.dfm`): painel, label "Estilo",
-  combo, os 6 `TSpeedButton`, os 2 checkboxes, `TEdgeBrowser`,
+  combo, os 7 `TSpeedButton`, os 3 checkboxes, `TEdgeBrowser`,
   `TOpenDialog` e `TActionList` (com os atalhos de teclado) sao todos
   componentes de tempo de projeto, com os eventos ligados no proprio
   `.dfm`. Nada visual e criado em codigo — da pra abrir e editar a tela
@@ -122,6 +123,7 @@ Fluxo de carregamento:
 | Voltar | Alt+Backspace | Reabre o arquivo imediatamente anterior, restaurando a posicao de rolagem de onde estava |
 | Topo | — | Rola o conteudo de volta pro inicio |
 | Atualizar | F5 | Rele o `.md` e o CSS selecionado do disco, sem mexer na rolagem atual |
+| Editar | Ctrl+E | Abre o arquivo atual num editor de texto externo (ver [Abrir no editor externo](#abrir-no-editor-externo)) |
 | Imprimir | Ctrl+P | Abre a impressao nativa do WebView2 (com preview) |
 | Salvar PDF | Ctrl+Shift+P | Exporta PDF direto, sem dialogo, ao lado do `.md` (mesmo nome, `.pdf`). Se o PDF ja existe, pergunta "Substituir?" (Sim substitui; Nao, o padrao, cancela sem gerar nada) |
 
@@ -192,6 +194,30 @@ de tarefas do Windows.
   navegador padrao do Windows (`ShellExecute`), nunca dentro do MDviu — o
   WebView2 sinaliza isso via `NewWindowRequested`, que o Delphi sempre
   intercepta e redireciona pro navegador do sistema.
+
+## Abrir no editor externo
+
+O MDviu so visualiza, nao edita — o botao "Editar"/Ctrl+E abre o arquivo
+atual (`FCurrentMDPath`) num editor de texto externo
+(`OpenInExternalEditor` em `uMain.pas`), nesta ordem:
+
+1. **Notepad++**, procurado em `%ProgramFiles%\Notepad++\notepad++.exe` e
+   `%ProgramFiles(x86)%\Notepad++\notepad++.exe` (cobre instalacao 64 e 32
+   bits, nessa ordem) — se existir, abre com o caminho completo do arquivo
+   como parametro.
+2. Se nao achar o Notepad++, usa o editor que o **Windows tem associado a
+   `.txt`** (normalmente o Bloco de Notas), via `FindExecutable`. A busca e
+   fixada na extensao `.txt`, **nunca a extensao real do arquivo aberto** —
+   se fosse pela extensao real, um `.md` associado ao proprio `MDviu.exe`
+   (ver "Abrir com" no topo deste documento) reabriria aqui dentro em vez de
+   editar.
+3. Se nem isso resolver (sem associacao pra `.txt`, caso raro), cai pra
+   `notepad.exe` direto, que o Windows sempre resolve via `PATH`.
+
+`ShellExecute` com o caminho entre aspas — igual ao padrao ja usado pra
+abrir links externos (ver [Como funcionam os links](#como-funcionam-os-links)).
+Sem arquivo aberto, o botao/atalho so avisa ("Nenhum arquivo aberto.") e nao
+faz nada.
 
 ## Destaque de texto
 
