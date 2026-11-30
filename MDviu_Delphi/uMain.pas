@@ -9,7 +9,7 @@ uses
   Vcl.Menus, System.Actions, Vcl.StdCtrls, Vcl.ExtCtrls, System.Generics.Collections,
   System.StrUtils, Winapi.ShellAPI, Vcl.Buttons,
   System.NetEncoding, System.RegularExpressions, Vcl.Clipbrd, Winapi.ActiveX,
-  Winapi.DwmApi;
+  Winapi.DwmApi, BibBox;
 
 const
   // Sufixo que marca qual arquivo de web\styles\*.css e o default (selecionado
@@ -67,6 +67,7 @@ type
     procedure ActEditExecute(Sender: TObject);
     procedure ActPrintExecute(Sender: TObject);
     procedure ActExportPdfExecute(Sender: TObject);
+    procedure PanelTopClick(Sender: TObject);
   private
     FCurrentMDPath: string;    // caminho do .md atualmente aberto
     FPendingAnchor: string;    // id de titulo pra rolar ate depois do proximo render (link "arquivo.md#secao")
@@ -105,6 +106,12 @@ var
 implementation
 
 {$R *.dfm}
+
+// SObre
+procedure TFormMain.PanelTopClick(Sender: TObject);
+begin
+  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.0'#13'30/11/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
+end;
 
 // Converte uma string Pascal num literal de string JS/JSON corretamente escapado
 // (aspas, barras invertidas, quebras de linha, etc.) para uso dentro de ExecuteScript.
@@ -869,8 +876,8 @@ begin
   EdgeBrowser1.PrintToPDF(PdfPath, Settings);
 end;
 
-// Botao "Topo" — rola o conteudo de volta pro inicio (util em arquivos com
-// indice/sumario no comeco e muitas secoes).
+// Home / botao "Topo" — rola o conteudo de volta pro inicio (util em
+// arquivos com indice/sumario no comeco e muitas secoes).
 procedure TFormMain.ActScrollTopExecute(Sender: TObject);
 begin
   // behavior "smooth" depende da config de animacao do Windows (Chromium

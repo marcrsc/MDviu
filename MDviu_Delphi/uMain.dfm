@@ -3,7 +3,7 @@ object FormMain: TFormMain
   Top = 0
   ActiveControl = EdgeBrowser1
   Caption = 'MDviu'
-  ClientHeight = 700
+  ClientHeight = 661
   ClientWidth = 900
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -23,6 +23,7 @@ object FormMain: TFormMain
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 0
+    OnClick = PanelTopClick
     object LblStyle: TLabel
       Left = 8
       Top = 7
@@ -76,9 +77,7 @@ object FormMain: TFormMain
       Width = 28
       Height = 13
       Cursor = crHandPoint
-      Hint = 
-        'Permite HTML bruto neste arquivo; desliga sozinha ao abrir outro' +
-        ', por seguranca.'
+      Hint = 'Ativa processamento e exibi'#231#227'o de tags HTML no texto.'
       Caption = 'HTML'
       Font.Charset = DEFAULT_CHARSET
       Font.Color = clWindowText
@@ -114,7 +113,7 @@ object FormMain: TFormMain
       Top = 3
       Width = 66
       Height = 24
-      Hint =
+      Hint = 
         'Volta ao arquivo anterior, na mesma posicao de rolagem (Alt+Back' +
         'space).'
       Caption = 'Voltar'
@@ -135,7 +134,7 @@ object FormMain: TFormMain
       Top = 3
       Width = 66
       Height = 24
-      Hint = 'Rola ate o topo do arquivo atual.'
+      Hint = 'Rola ate o topo do arquivo atual (Home).'
       Caption = 'Topo'
       Flat = True
       Font.Charset = DEFAULT_CHARSET
@@ -173,9 +172,9 @@ object FormMain: TFormMain
       Top = 3
       Width = 66
       Height = 24
-      Hint =
+      Hint = 
         'Abre o arquivo atual no Notepad++ (se instalado) ou no editor de' +
-        ' texto padrao do Windows.'
+        ' texto padrao do Windows (Ctrl+E).'
       Caption = 'Editar'
       Flat = True
       Font.Charset = DEFAULT_CHARSET
@@ -194,7 +193,7 @@ object FormMain: TFormMain
       Top = 3
       Width = 66
       Height = 24
-      Hint = 'Abre a impressao nativa do WebView2 (Ctrl+P).'
+      Hint = 'Abre a janela de impressao nativa do computador (Ctrl+P).'
       Caption = 'Imprimir'
       Flat = True
       Font.Charset = DEFAULT_CHARSET
@@ -214,7 +213,7 @@ object FormMain: TFormMain
       Width = 66
       Height = 24
       Hint = 
-        'Salva o arquivo atual como PDF, avisando antes de substituir (Ct' +
+        'Salva o arquivo atual como PDF no mesmo local do MD original (Ct' +
         'rl+Shift+P).'
       Caption = 'PDF'
       Flat = True
@@ -271,9 +270,7 @@ object FormMain: TFormMain
       Top = 9
       Width = 17
       Height = 17
-      Hint = 
-        'Permite HTML bruto neste arquivo; desliga sozinha ao abrir outro' +
-        ', por seguranca.'
+      Hint = 'Ativa processamento e exibi'#231#227'o de tags HTML no texto.'
       ParentShowHint = False
       ShowHint = True
       TabOrder = 3
@@ -284,7 +281,7 @@ object FormMain: TFormMain
     Left = 0
     Top = 32
     Width = 900
-    Height = 668
+    Height = 629
     Align = alClient
     TabOrder = 1
     AllowSingleSignOnUsingOSPrimaryAccount = False
@@ -311,6 +308,7 @@ object FormMain: TFormMain
     end
     object ActScrollTop: TAction
       Caption = 'Topo'
+      ShortCut = 36
       OnExecute = ActScrollTopExecute
     end
     object ActReload: TAction

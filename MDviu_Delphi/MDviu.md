@@ -121,7 +121,7 @@ Fluxo de carregamento:
 |---|---|---|
 | Abrir... | Ctrl+O | Abre outro `.md` (ou arquivo de codigo-fonte, dialogo nativo do Windows — ver [Abrir codigo fonte direto](#abrir-codigo-fonte-direto)) |
 | Voltar | Alt+Backspace | Reabre o arquivo imediatamente anterior, restaurando a posicao de rolagem de onde estava |
-| Topo | — | Rola o conteudo de volta pro inicio |
+| Topo | Home | Rola o conteudo de volta pro inicio |
 | Atualizar | F5 | Rele o `.md` e o CSS selecionado do disco, sem mexer na rolagem atual |
 | Editar | Ctrl+E | Abre o arquivo atual num editor de texto externo (ver [Abrir no editor externo](#abrir-no-editor-externo)) |
 | Imprimir | Ctrl+P | Abre a impressao nativa do WebView2 (com preview) |
