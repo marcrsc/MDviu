@@ -57,9 +57,7 @@ object FormMain: TFormMain
       Width = 32
       Height = 13
       Cursor = crHandPoint
-      Hint = 
-        'Abre os links deste arquivo numa janela nova do MDviu, em vez de' +
-        ' navegar nesta.'
+      Hint = 'Abre os links deste arquivo em janela nova do MDviu.'
       Caption = 'Janela'
       Font.Charset = DEFAULT_CHARSET
       Font.Color = clWindowText
@@ -258,9 +256,7 @@ object FormMain: TFormMain
       Top = 9
       Width = 17
       Height = 17
-      Hint = 
-        'Abre os links deste arquivo numa janela nova do MDviu, em vez de' +
-        ' navegar nesta.'
+      Hint = 'Abre os links deste arquivo em janela nova do MDviu.'
       ParentShowHint = False
       ShowHint = True
       TabOrder = 2
