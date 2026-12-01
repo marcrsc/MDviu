@@ -1,11 +1,26 @@
 # MDviu
 
-Visualizador de Markdown leve e customizavel via CSS externo.
+#### Visualizador de Markdown leve e customizável via CSS externo.
 
-> **Projeto pessoal, sem suporte.** Feito pra uso proprio, customizado
-> conforme as preferencias do autor — nao e um produto. Mesmo compartilhado
-> com a comunidade, nao ha nenhum tipo de suporte (ver isencao de
-> responsabilidade na [licenca](LICENSE)).
+> **Projeto pessoal, sem suporte.** Feito pra uso próoprio, customizado conforme as 
+> preferências do autor — não é um produto. Mesmo compartilhado com a comunidade,
+> nao ha nenhum tipo de suporte (ver isenção de responsabilidade na [licenca](LICENSE)).
+
+```
+Quem sou...
+
+Programo há mais de 45 anos, do jeito raiz. Comecei com o Basic do NE-Z8000 (ZX-81 Sinclair), 
+passei por Assembly Z80 e 6809, Forth, C, C++, Pascal, Visual Basic, ASP, PHP, C#, e outras.
+Profissionalmente uso o Delphi (desde a versão 1), Python e JavaScript (não dá para evitar).  
+Claro que fui atingido pela IA, inicialmente para gerar pequenos códigos, substituindo o 
+suporte do Stack Overflow... Depois o tal "vibe coding". Não considero pejorativo, se usar
+direito. Perfeito para pequenos projetos como esse, prototipagem e aprendizado. Mas também, 
+se usado com  controle e fundamento, como auxiliar para acelerar projetos maiores. Escrever 
+linha por linha de código parece um passado distante (uns 2 anos atrás?), mas saber como seu 
+código funciona é essencial. Spec Driven Development e engenharia de software ainda no 
+comando.
+
+```
 
 ## Indice
 
@@ -21,7 +36,7 @@ Visualizador de Markdown leve e customizavel via CSS externo.
 MDviu nasceu de um estudo sobre como fazer um leitor de Markdown rapido de abrir,
 com controle total do visual via CSS (como se cada elemento — titulos, tabela,
 links, blocos de codigo, destaques, regua horizontal — fosse estilizavel
-igual a uma pagina HTML comum).
+igual a uma pagina HTML comum). O programa foi desenvolvido com uso de IA.
 
 O repositorio guarda dois apps:
 

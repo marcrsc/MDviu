@@ -110,7 +110,7 @@ implementation
 // SObre
 procedure TFormMain.PanelTopClick(Sender: TObject);
 begin
-  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.0'#13'30/11/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
+  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.0'#13'30/11/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13'(com IA)'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
 end;
 
 // Converte uma string Pascal num literal de string JS/JSON corretamente escapado
