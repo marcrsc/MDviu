@@ -62,9 +62,9 @@ So pra **rodar** o MDviu (Delphi) ja compilado:
   Deve funcionar em Windows a partir do 7, nao testado.
 - **Compilado só pra Windows 64 bits** — não roda em Windows de 32 bits.
 - Estes arquivos juntos, na mesma pasta — todos ja prontos em
-  `MDviu_Delphi/` no repositorio, exceto o `.exe` (gerado ao compilar, ver
-  link no fim desta secao; nao fica no repositorio, `*.exe` esta no
-  `.gitignore`):
+  `MDviu_Delphi/` no repositorio, inclusive o `.exe` ja compilado (unica
+  excecao versionada ao `*.exe` do `.gitignore`), pronto pra baixar e usar
+  sem precisar instalar o Delphi:
 
   | Arquivo | Para que serve |
   |---|---|

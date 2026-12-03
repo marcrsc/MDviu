@@ -59,7 +59,9 @@ limitacoes conhecidas e bugs ja corrigidos (nao redescobrir os mesmos).
 
 - Repositorio **publico**, conta GitHub `marcrsc` — nada de dado interno da empresa.
 - Compilar em **64 bits** pela IDE ou `MDviu_Delphi/build.bat` (MSBuild), nunca `dcc64` direto — ver [MDviu_Delphi/MDviu.md](MDviu_Delphi/MDviu.md#como-compilar).
-- `.gitignore` ja cobre artefatos de build (`*.exe`, `*.dcu`, etc.) — nunca
-  versionar o `.exe` compilado nem o log de debug.
+- `.gitignore` ja cobre artefatos de build (`*.dcu`, `*.map`, log de debug,
+  etc.) — excecao de proposito: `MDviu_Delphi/MDviu.exe` fica versionado,
+  pra quem baixar o repositorio poder usar o programa sem compilar. Ao
+  mudar o codigo, recompilar e commitar o `.exe` atualizado junto.
 - Mensagens de commit e PRs levam a atribuicao combinada com o usuario (ver
   instrucoes do ambiente de cada sessao).

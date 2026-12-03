@@ -1,6 +1,9 @@
 # Artefatos de build do Delphi
 *.dcu
 *.exe
+# Excecao: o executavel pronto do app, versionado de proposito pra quem
+# quiser baixar e usar sem precisar compilar (sem Delphi instalado).
+!/MDviu_Delphi/MDviu.exe
 *.map
 *.drc
 *.dres
