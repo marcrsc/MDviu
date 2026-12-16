@@ -107,9 +107,9 @@ object FormMain: TFormMain
       OnClick = ActOpenExecute
     end
     object BtnBack: TSpeedButton
-      Left = 226
+      Left = 225
       Top = 3
-      Width = 66
+      Width = 58
       Height = 24
       Hint = 
         'Volta ao arquivo anterior, na mesma posicao de rolagem (Alt+Back' +
@@ -128,9 +128,9 @@ object FormMain: TFormMain
       OnClick = ActBackExecute
     end
     object BtnScrollTop: TSpeedButton
-      Left = 298
+      Left = 288
       Top = 3
-      Width = 66
+      Width = 50
       Height = 24
       Hint = 'Rola ate o topo do arquivo atual (Home).'
       Caption = 'Topo'
@@ -146,8 +146,29 @@ object FormMain: TFormMain
       StyleElements = [seClient, seBorder]
       OnClick = ActScrollTopExecute
     end
+    object BtnIndex: TSpeedButton
+      Left = 343
+      Top = 3
+      Width = 58
+      Height = 24
+      Hint =
+        'Mostra um indice dos titulos deste arquivo, para navegar rapido' +
+        ' (Ctrl+I).'
+      Caption = #205'ndice'
+      Flat = True
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWhite
+      Font.Height = -12
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
+      ParentShowHint = False
+      ShowHint = True
+      StyleElements = [seClient, seBorder]
+      OnClick = ActIndexExecute
+    end
     object BtnReload: TSpeedButton
-      Left = 370
+      Left = 406
       Top = 3
       Width = 66
       Height = 24
@@ -166,13 +187,13 @@ object FormMain: TFormMain
       OnClick = ActReloadExecute
     end
     object BtnEdit: TSpeedButton
-      Left = 442
+      Left = 477
       Top = 3
-      Width = 66
+      Width = 58
       Height = 24
-      Hint = 
-        'Abre o arquivo atual no Notepad++ (se instalado) ou no editor de' +
-        ' texto padrao do Windows (Ctrl+E).'
+      Hint =
+        'Abre o arquivo atual no editor configurado no MDviu.ini, ou no ed' +
+        'itor de texto padrao do Windows (Ctrl+E).'
       Caption = 'Editar'
       Flat = True
       Font.Charset = DEFAULT_CHARSET
@@ -187,7 +208,7 @@ object FormMain: TFormMain
       OnClick = ActEditExecute
     end
     object BtnPrint: TSpeedButton
-      Left = 514
+      Left = 540
       Top = 3
       Width = 66
       Height = 24
@@ -206,9 +227,9 @@ object FormMain: TFormMain
       OnClick = ActPrintExecute
     end
     object BtnExportPdf: TSpeedButton
-      Left = 586
+      Left = 611
       Top = 3
-      Width = 66
+      Width = 46
       Height = 24
       Hint = 
         'Salva o arquivo atual como PDF no mesmo local do MD original (Ct' +
@@ -260,6 +281,7 @@ object FormMain: TFormMain
       ParentShowHint = False
       ShowHint = True
       TabOrder = 2
+      OnClick = ChkNewWindowClick
     end
     object ChkHtml: TCheckBox
       Left = 818
@@ -306,6 +328,11 @@ object FormMain: TFormMain
       Caption = 'Topo'
       ShortCut = 36
       OnExecute = ActScrollTopExecute
+    end
+    object ActIndex: TAction
+      Caption = #205'ndice'
+      ShortCut = 16457
+      OnExecute = ActIndexExecute
     end
     object ActReload: TAction
       Caption = 'Atualizar'

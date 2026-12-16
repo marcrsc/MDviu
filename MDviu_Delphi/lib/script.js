@@ -339,6 +339,118 @@ function copyCodeBlockViaDelphi(text, onCopied) {
     }
 }
 
+// Indice automatico (botao "Indice"/Ctrl+I, ver ActIndexExecute em uMain.pas):
+// varre os titulos (h1-h3) ja renderizados em #content e monta uma lista
+// clicavel, em tela cheia, por cima do documento. Visual fixo (tamanho,
+// espacamento, sem borda/sublinhado) em lib\index.css, embutido no Shell
+// igual aos outros CSS fixos (ver BuildShellAndNavigate em uMain.pas) — so
+// DUAS cores vem do CSS do documento: o fundo e a fonte do <body>, aplicadas
+// aqui via JS (ver populateIndexList). A barra "INDICE" no topo usa as
+// MESMAS duas cores, invertidas (fundo = cor da fonte do documento, texto =
+// cor de fundo do documento), pra sempre destacar contra o resto sem precisar
+// de uma terceira cor fixa. Fecha ao clicar num item, na barra, com Esc, ou
+// automaticamente em qualquer outra acao da barra de ferramentas (ver
+// closeIndex() chamado em setStyle() e nos handlers de uMain.pas).
+
+let indexOverlayEl = null;
+
+function buildIndexOverlay() {
+    if (indexOverlayEl) return indexOverlayEl;
+
+    indexOverlayEl = document.createElement("div");
+    indexOverlayEl.id = "mdviu-index-overlay";
+
+    const bar = document.createElement("div");
+    bar.id = "mdviu-index-bar";
+    bar.textContent = "ÍNDICE";
+    bar.addEventListener("click", closeIndex);
+
+    const list = document.createElement("div");
+    list.id = "mdviu-index-list";
+
+    indexOverlayEl.appendChild(bar);
+    indexOverlayEl.appendChild(list);
+    document.body.appendChild(indexOverlayEl);
+    return indexOverlayEl;
+}
+
+// Reconstroi a lista a cada abertura, direto do DOM ja renderizado — nao
+// guarda nada entre uma renderizacao e outra (F5/trocar de arquivo refazem
+// os titulos; o indice sempre reflete o que esta na tela no momento em que
+// e aberto, dispensando qualquer cache ou invalidacao).
+function populateIndexList() {
+    const list = document.getElementById("mdviu-index-list");
+    const bar = document.getElementById("mdviu-index-bar");
+    list.innerHTML = "";
+
+    // So estas duas cores vem do estilo ativo — o resto do visual do indice
+    // e fixo (CSS injetado acima). Barra: mesmas cores, invertidas.
+    const bodyStyle = getComputedStyle(document.body);
+    const bg = bodyStyle.backgroundColor;
+    const fg = bodyStyle.color;
+    indexOverlayEl.style.backgroundColor = bg;
+    list.style.color = fg;
+    bar.style.backgroundColor = fg;
+    bar.style.color = bg;
+
+    const headings = contentEl.querySelectorAll("h1, h2, h3");
+    if (headings.length === 0) {
+        const msg = document.createElement("div");
+        msg.textContent = "Nenhum titulo encontrado neste arquivo.";
+        list.appendChild(msg);
+        return;
+    }
+
+    headings.forEach((h) => {
+        // Nivel fixo (h1=1, h2=2, h3=3) — indentacao/destaque de cada um
+        // ficam no lib\index.css (.mdviu-index-level-1/2/3), nao aqui.
+        const level = Number(h.tagName[1]);
+        const id = h.id;
+        const item = document.createElement("div");
+        item.className = "mdviu-index-item mdviu-index-level-" + level;
+        item.textContent = h.textContent;
+        if (id) {
+            item.addEventListener("click", () => {
+                closeIndex();
+                const target = document.getElementById(id);
+                if (target) target.scrollIntoView();
+            });
+        }
+        list.appendChild(item);
+    });
+}
+
+function indexKeydownHandler(e) {
+    if (e.key === "Escape") closeIndex();
+}
+
+function openIndex() {
+    buildIndexOverlay();
+    populateIndexList();
+    indexOverlayEl.classList.add("mdviu-index-open");
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", indexKeydownHandler);
+}
+
+// Chamada tambem pelo Delphi (ExecuteScript), direto ou via setStyle(), pra
+// fechar o indice a partir de qualquer outra acao da barra de ferramentas.
+// Sem indice construido ainda ou ja fechado, nao faz nada.
+function closeIndex() {
+    if (!indexOverlayEl) return;
+    indexOverlayEl.classList.remove("mdviu-index-open");
+    document.body.style.overflow = "";
+    document.removeEventListener("keydown", indexKeydownHandler);
+}
+
+// Chamado pelo Delphi (ExecuteScript) pelo botao "Indice"/Ctrl+I.
+function toggleIndex() {
+    if (indexOverlayEl && indexOverlayEl.classList.contains("mdviu-index-open")) {
+        closeIndex();
+    } else {
+        openIndex();
+    }
+}
+
 // Chamado pelo Delphi (ExecuteScript) com o texto do .md, o nome do arquivo,
 // se a caixinha "HTML" esta marcada (libera HTML cru so pra esta renderizacao —
 // o <mark>/==texto== continua funcionando igual, nao depende disso), o caminho
@@ -382,6 +494,11 @@ function renderSource(text, filename, fullPath, isBack, lang) {
 // declarado no proprio style.css — sem precisar editar o style.css em si.
 function setStyle(css) {
     document.getElementById("user-style").textContent = css;
+    // Troca de estilo muda as duas cores que o indice usa (ver
+    // populateIndexList) — em vez de atualizar um indice aberto, so fecha
+    // (RenderCurrentFile chama isto pra Abrir, Voltar, Atualizar, trocar
+    // estilo e a caixinha "HTML" — cobre todos de um lugar so).
+    closeIndex();
 
     const theme = getComputedStyle(document.documentElement)
         .getPropertyValue("--mdviu-theme")

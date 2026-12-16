@@ -8,11 +8,13 @@ construido em Delphi (RAD Studio 37.0) usando `TEdgeBrowser` (WebView2).
 - [Visao geral](#visao-geral)
 - [Requisitos](#requisitos)
 - [Arquivos que acompanham o exe](#arquivos-que-acompanham-o-exe)
+- [Configuracoes](#configuracoes)
 - [Bibliotecas de terceiros](#bibliotecas-de-terceiros)
 - [Arquitetura](#arquitetura)
 - [Barra de ferramentas e atalhos](#barra-de-ferramentas-e-atalhos)
 - [Como funcionam os links](#como-funcionam-os-links)
 - [Abrir no editor externo](#abrir-no-editor-externo)
+- [Indice automatico](#indice-automatico)
 - [Destaque de texto](#destaque-de-texto)
 - [Html cru opcional](#html-cru-opcional)
 - [Quebras de linha](#quebras-de-linha)
@@ -34,8 +36,13 @@ disco a cada carga e a cada F5 — nao ha cache, nao ha passo de build.
 
 ## Requisitos
 
+### Terceiro nivel
+
 - Windows com o **WebView2 Runtime** instalado (vem por padrao no Windows 11;
   se faltar, o Windows oferece a instalacao automaticamente).
+  
+### Mais um  
+  
 - Nada mais — o app e standalone, nao precisa do Delphi instalado na maquina
   que so vai *rodar* ele.
 
@@ -50,10 +57,31 @@ Todos estes arquivos moram ao lado de `MDviu.exe` e sao obrigatorios:
 | `lib\markdown-it.min.js` | Biblioteca de conversao Markdown -> HTML |
 | `lib\highlight.min.js` | Destaque de sintaxe em bloco de codigo (ver [Destaque de sintaxe em blocos de codigo](#destaque-de-sintaxe-em-blocos-de-codigo)) |
 | `lib\highlight-light.min.css` / `lib\highlight-dark.min.css` | Tema de cor do highlight.js, claro e escuro — NAO aparecem na combo "Estilo" por estarem em `lib\`, nao em `styles\` |
+| `lib\index.css` | Visual fixo do indice automatico (ver [Indice automatico](#indice-automatico)) — mesmo motivo, fica em `lib\`, nao em `styles\` |
 | `styles\*.css` | Um arquivo por estilo disponivel na combo "Estilo" |
+
+**Opcional** (nao obrigatorio — sem ele, o programa usa os valores padrao):
+
+| Arquivo | Para que serve |
+|---|---|
+| `MDviu.ini` | Configuracoes do usuario (ver [Configuracoes](#configuracoes)) |
 
 Icone e estilo visual VCL (Onyx Blue) vem **dentro do `MDviu.exe`**, nao sao
 arquivo solto — ver [Arquitetura](#arquitetura).
+
+## Configuracoes
+
+`MDviu.ini`, ao lado do `.exe`, lido uma vez em `FormCreate` (`TIniFile`).
+Opcional — sem o arquivo (ou com a chave vazia), o programa usa o
+comportamento padrao normalmente.
+
+| Secao | Chave | Padrao | Para que serve |
+|---|---|---|---|
+| `Geral` | `EditorPreferido` | (vazio) | Caminho completo do editor de texto do botao "Editar"/Ctrl+E — ver [Abrir no editor externo](#abrir-no-editor-externo) |
+| `Geral` | `EstiloPadrao` | (vazio) | Nome do estilo padrao ao abrir, como aparece na combo "Estilo" — ver [Estilos css editaveis](#estilos-css-editaveis) pra ordem de prioridade |
+| `Geral` | `HighlightSintaxe` | `1` | Liga (`1`) ou desliga (`0`) o highlight de sintaxe em blocos de codigo, sem precisar recompilar (ver [Destaque de sintaxe em blocos de codigo](#destaque-de-sintaxe-em-blocos-de-codigo)) |
+| `Geral` | `Largura` / `Altura` | (vazio) | Tamanho da janela ao abrir, em pixels — vazio ou `0` mantem o tamanho definido no programa. Posicao sempre centralizada na tela (`poScreenCenter`), nao e configuravel |
+| `Caixas` | `Janela` / `Html` / `Quebra` | `0` | Estado inicial das 3 caixinhas da barra de ferramentas (`1` = marcada) — ver [Barra de ferramentas e atalhos](#barra-de-ferramentas-e-atalhos). `Html` so afeta o arquivo aberto ao iniciar: continua resetando sozinha a cada arquivo diferente, por seguranca |
 
 ## Bibliotecas de terceiros
 
@@ -72,7 +100,7 @@ descrito em [Arquitetura](#arquitetura).
 Projeto Delphi VCL padrao, como feito pela IDE:
 
 - **Interface no Form Designer** (`uMain.dfm`): painel, label "Estilo",
-  combo, os 7 `TSpeedButton`, os 3 checkboxes, `TEdgeBrowser`,
+  combo, os 8 `TSpeedButton`, os 3 checkboxes, `TEdgeBrowser`,
   `TOpenDialog` e `TActionList` (com os atalhos de teclado) sao todos
   componentes de tempo de projeto, com os eventos ligados no proprio
   `.dfm`. Nada visual e criado em codigo — da pra abrir e editar a tela
@@ -115,6 +143,8 @@ Fluxo de carregamento:
 4. F5 (Atualizar) so repete o passo 3 — nao recarrega a pagina, so
    reinjeta o conteudo atualizado.
 
+# Primeiro Nível
+
 ## Barra de ferramentas e atalhos
 
 | Botao | Atalho | Acao |
@@ -122,6 +152,7 @@ Fluxo de carregamento:
 | Abrir... | Ctrl+O | Abre outro `.md` (ou arquivo de codigo-fonte, dialogo nativo do Windows — ver [Abrir codigo fonte direto](#abrir-codigo-fonte-direto)) |
 | Voltar | Alt+Backspace | Reabre o arquivo imediatamente anterior, restaurando a posicao de rolagem de onde estava |
 | Topo | Home | Rola o conteudo de volta pro inicio |
+| Indice | Ctrl+I | Mostra um indice dos titulos deste arquivo, em tela cheia (ver [Indice automatico](#indice-automatico)) |
 | Atualizar | F5 | Rele o `.md` e o CSS selecionado do disco, sem mexer na rolagem atual |
 | Editar | Ctrl+E | Abre o arquivo atual num editor de texto externo (ver [Abrir no editor externo](#abrir-no-editor-externo)) |
 | Imprimir | Ctrl+P | Abre a impressao nativa do WebView2 (com preview) |
@@ -201,16 +232,15 @@ O MDviu so visualiza, nao edita — o botao "Editar"/Ctrl+E abre o arquivo
 atual (`FCurrentMDPath`) num editor de texto externo
 (`OpenInExternalEditor` em `uMain.pas`), nesta ordem:
 
-1. **Notepad++**, procurado em `%ProgramFiles%\Notepad++\notepad++.exe` e
-   `%ProgramFiles(x86)%\Notepad++\notepad++.exe` (cobre instalacao 64 e 32
-   bits, nessa ordem) — se existir, abre com o caminho completo do arquivo
-   como parametro.
-2. Se nao achar o Notepad++, usa o editor que o **Windows tem associado a
-   `.txt`** (normalmente o Bloco de Notas), via `FindExecutable`. A busca e
-   fixada na extensao `.txt`, **nunca a extensao real do arquivo aberto** —
-   se fosse pela extensao real, um `.md` associado ao proprio `MDviu.exe`
-   (ver "Abrir com" no topo deste documento) reabriria aqui dentro em vez de
-   editar.
+1. **`EditorPreferido`** do [`MDviu.ini`](#configuracoes), se preenchido e o
+   caminho ainda existir no disco — abre esse programa com o caminho
+   completo do arquivo como parametro.
+2. Sem configuracao (ou caminho que nao existe mais), usa o editor que o
+   **Windows tem associado a `.txt`** (normalmente o Bloco de Notas), via
+   `FindExecutable`. A busca e fixada na extensao `.txt`, **nunca a extensao
+   real do arquivo aberto** — se fosse pela extensao real, um `.md`
+   associado ao proprio `MDviu.exe` (ver "Abrir com" no topo deste
+   documento) reabriria aqui dentro em vez de editar.
 3. Se nem isso resolver (sem associacao pra `.txt`, caso raro), cai pra
    `notepad.exe` direto, que o Windows sempre resolve via `PATH`.
 
@@ -218,6 +248,40 @@ atual (`FCurrentMDPath`) num editor de texto externo
 abrir links externos (ver [Como funcionam os links](#como-funcionam-os-links)).
 Sem arquivo aberto, o botao/atalho so avisa ("Nenhum arquivo aberto.") e nao
 faz nada.
+
+## Indice automatico
+
+O botao "Indice"/Ctrl+I (`ActIndexExecute` em `uMain.pas`, so chama
+`toggleIndex()` no JS — toda a logica mora em `lib\script.js`) mostra, em
+tela cheia, uma lista clicavel dos titulos `h1`-`h3` do arquivo atual:
+
+- **Dados direto do DOM renderizado** (`#content`), nao do texto Markdown —
+  reaproveita os mesmos `id` que o markdown-it ja da a cada titulo (ver
+  [Como funcionam os links](#como-funcionam-os-links)), sem analisar o texto
+  de novo. Reconstruida a cada abertura (sem cache): reflete sempre o que
+  esta na tela no momento, sobrevivendo a F5 e troca de arquivo sem logica
+  extra de invalidacao.
+- **Visual fixo, proprio do indice** (`lib\index.css`, embutido no Shell
+  igual aos outros CSS fixos — ver [Arquitetura](#arquitetura)): tamanho de
+  letra, espacamento, indentacao por nivel, sem borda/sublinhado. Nao e mais
+  clonado de `h1`/`h2`/`h3` do estilo ativo, pra nao herdar coisas como a
+  borda do `h1` ou o tamanho bem desigual entre niveis. Tamanho de fonte
+  fixo em `14px` (perto do estilo "Compacto", um pouco menor).
+- **So DUAS cores vem do estilo CSS ativo**: fundo e cor da fonte do
+  `<body>` (`getComputedStyle`, lido de novo a cada abertura) — segue
+  qualquer estilo, mesmo um criado depois, sem o indice precisar saber o
+  nome dele ou classificar claro/escuro. A barra "INDICE" no topo usa as
+  MESMAS duas cores, invertidas (fundo = cor da fonte do documento, texto =
+  cor de fundo do documento) — contraste garantido em qualquer estilo, sem
+  precisar de uma terceira cor fixa no codigo.
+- Sem nenhum titulo no arquivo, mostra "Nenhum titulo encontrado neste
+  arquivo." no lugar da lista.
+- **Fecha** ao clicar num item (e rola ate o titulo correspondente), ao
+  clicar na barra "INDICE", com Esc, apertando o botao/Ctrl+I de novo
+  (funciona como liga/desliga), ou automaticamente ao usar qualquer outro
+  botao/caixinha da barra de ferramentas ou trocar de estilo — evita ficar
+  com o indice aberto (e com as cores velhas) por cima de um documento ou
+  estilo diferente do que ele mostra.
 
 ## Destaque de texto
 
@@ -423,9 +487,15 @@ Dois jeitos de copiar, o segundo so entra se o primeiro falhar:
 
 Cada arquivo em `styles\` vira uma opcao na combo "Estilo" (nome do
 arquivo sem a extensao e sem o sufixo `_DEF`, se tiver — e so estetico, o
-arquivo no disco continua com o sufixo). O arquivo cujo nome **de disco**
-contem o sufixo `_DEF` (ex.: `Claro_DEF.css`) e o selecionado por padrao
-ao abrir — pra trocar o default, renomeie o sufixo pra outro arquivo.
+arquivo no disco continua com o sufixo). O estilo selecionado por padrao ao
+abrir segue esta ordem de prioridade (`PopulateStyles` em `uMain.pas`):
+
+1. **`EstiloPadrao`** do [`MDviu.ini`](#configuracoes), se preenchido e bater
+   (sem diferenciar maiusculas/minusculas) com o nome de algum estilo na
+   combo — sobrepoe o sufixo `_DEF`, mesmo se os dois existirem.
+2. Sem isso, o arquivo cujo nome **de disco** contem o sufixo `_DEF`
+   (ex.: `Claro_DEF.css`) — so uma referencia, nao e obrigatorio ter um.
+3. Sem nenhum dos dois, o primeiro em ordem alfabetica.
 
 Estilos ja incluidos:
 

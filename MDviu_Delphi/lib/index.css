@@ -1,0 +1,86 @@
+/* =========================================================================
+   MDviu — CSS do indice automatico (botao "Indice"/Ctrl+I, ver script.js)
+   Fixo, independente do estilo escolhido na combo "Estilo" (por isso mora em
+   lib\, nao em styles\) — NAO aparece na combo, nao e opcao do usuario.
+
+   So DUAS cores vem do estilo ativo do documento (fundo e fonte do <body>),
+   aplicadas em tempo de execucao por populateIndexList() em lib\script.js
+   (inline, via JavaScript) — nada de cor aqui. O resto (tamanho, espaco,
+   ausencia de borda/sublinhado) e so o que este arquivo define.
+   ========================================================================= */
+
+#mdviu-index-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    overflow-y: auto;
+    display: none;
+}
+
+#mdviu-index-overlay.mdviu-index-open {
+    display: block;
+}
+
+/* Barra "INDICE" no topo — cor (fundo/texto) aplicada via JS, invertida em
+   relacao ao resto do indice (ver populateIndexList). */
+#mdviu-index-bar {
+    position: sticky;
+    top: 0;
+    text-align: center;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    padding: 0.4em 0;
+    cursor: pointer;
+    user-select: none;
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    font-size: 0.85em;
+}
+
+#mdviu-index-list {
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.2;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 0.5em 2em 2em 2em;
+}
+
+#mdviu-index-list .mdviu-index-item {
+    cursor: pointer;
+    padding: 0.2em 0;
+}
+
+#mdviu-index-list .mdviu-index-item:hover {
+    opacity: 0.65;
+}
+
+/* Um nivel por titulo REAL (h1/h2/h3), fixo — nao depende de quais niveis
+   o arquivo atual usa (h1 e sempre nivel 1, mesmo se for o unico presente).
+   Mexer aqui pra mudar indentacao/destaque de cada nivel. */
+#mdviu-index-list .mdviu-index-level-1 {
+    margin-top: 15px;
+    margin-left: 0;
+    font-weight: 900;
+    font-size: 1.5em;
+    display: list-item;
+    list-style-type: disc;
+    list-style-position: inside;
+}
+
+#mdviu-index-list .mdviu-index-level-2 {
+    margin-left: 1.5em;
+    font-weight: 600;
+    font-size: 1.0em;
+    display: list-item;
+    list-style-type: disc;
+    list-style-position: inside;
+}
+
+#mdviu-index-list .mdviu-index-level-3 {
+    margin-left: 4em;
+    font-weight: 400;
+    font-size: 0.8em;
+    display: list-item;
+    list-style-type: disc;
+    list-style-position: inside;
+}

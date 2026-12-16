@@ -58,7 +58,7 @@
         <AppDPIAwarenessMode>PerMonitorV2</AppDPIAwarenessMode>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_Locale>1046</VerInfo_Locale>
-        <VerInfo_Keys>CompanyName=;FileDescription=MDviu - visualizador de Markdown;FileVersion=1.0.0.0;InternalName=MDviu;LegalCopyright=Copyright (c) 2026 Marcelo Carvalho - MIT;LegalTrademarks=;OriginalFilename=MDviu.exe;ProgramID=;ProductName=MDviu;ProductVersion=1.0.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_Keys>CompanyName=;FileDescription=MDviu - visualizador de Markdown;FileVersion=1.1.0.0;InternalName=MDviu;LegalCopyright=Copyright (c) 2026 Marcelo Carvalho - MIT;LegalTrademarks=;OriginalFilename=MDviu.exe;ProgramID=;ProductName=MDviu;ProductVersion=1.1.0.0;Comments=</VerInfo_Keys>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Base_Win64)'!=''">
         <BT_BuildType>Debug</BT_BuildType>

@@ -9,7 +9,7 @@ uses
   Vcl.Menus, System.Actions, Vcl.StdCtrls, Vcl.ExtCtrls, System.Generics.Collections,
   System.StrUtils, Winapi.ShellAPI, Vcl.Buttons,
   System.NetEncoding, System.RegularExpressions, Vcl.Clipbrd, Winapi.ActiveX,
-  Winapi.DwmApi, BibBox;
+  Winapi.DwmApi, System.IniFiles, BibBox;
 
 const
   // Sufixo que marca qual arquivo de web\styles\*.css e o default (selecionado
@@ -25,6 +25,7 @@ type
     BtnOpen: TSpeedButton;
     BtnBack: TSpeedButton;
     BtnScrollTop: TSpeedButton;
+    BtnIndex: TSpeedButton;
     BtnReload: TSpeedButton;
     BtnPrint: TSpeedButton;
     BtnExportPdf: TSpeedButton;
@@ -40,6 +41,7 @@ type
     ActOpen: TAction;
     ActBack: TAction;
     ActScrollTop: TAction;
+    ActIndex: TAction;
     ActReload: TAction;
     ActEdit: TAction;
     ActPrint: TAction;
@@ -50,6 +52,7 @@ type
     procedure ComboStylesChange(Sender: TObject);
     procedure ChkHtmlClick(Sender: TObject);
     procedure ChkWrapClick(Sender: TObject);
+    procedure ChkNewWindowClick(Sender: TObject);
     procedure LblCheckClick(Sender: TObject);
     procedure EdgeBrowser1CreateWebViewCompleted(Sender: TCustomEdgeBrowser; AResult: HResult);
     procedure EdgeBrowser1NavigationCompleted(Sender: TCustomEdgeBrowser; IsSuccess: Boolean;
@@ -63,6 +66,7 @@ type
     procedure ActOpenExecute(Sender: TObject);
     procedure ActBackExecute(Sender: TObject);
     procedure ActScrollTopExecute(Sender: TObject);
+    procedure ActIndexExecute(Sender: TObject);
     procedure ActReloadExecute(Sender: TObject);
     procedure ActEditExecute(Sender: TObject);
     procedure ActPrintExecute(Sender: TObject);
@@ -77,6 +81,9 @@ type
     FCurrentStyleName: string; // nome do ARQUIVO do estilo selecionado (sem ".css", com "_DEF" se tiver)
     FPdfPath: string;          // PDF sendo gerado pelo "Salvar PDF" (pra mensagem de conclusao)
     FWindowRevealed: Boolean;  // janela ja revelada (ver CreateWnd) — se o VCL recriar a janela depois, nao encobre de novo
+    FEditorPreferido: string; // MDviu.ini [Geral] EditorPreferido — caminho completo, vazio = usa o padrao do Windows
+    FHighlightSintaxe: Boolean; // MDviu.ini [Geral] HighlightSintaxe — default True, ver BuildShellAndNavigate
+    FEstiloPadrao: string;    // MDviu.ini [Geral] EstiloPadrao — nome como aparece na combo, ver PopulateStyles
     FStyleFileNames: TStringList; // nome de arquivo de cada item da combo, na mesma ordem/indice —
                                    // a combo mostra o nome sem "_DEF" (so estetica), o arquivo no disco mantem o sufixo
 
@@ -110,7 +117,7 @@ implementation
 // SObre
 procedure TFormMain.PanelTopClick(Sender: TObject);
 begin
-  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.0'#13'30/11/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13'(com IA)'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
+  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.1'#13'15/12/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13'(com IA)'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
 end;
 
 // Converte uma string Pascal num literal de string JS/JSON corretamente escapado
@@ -251,12 +258,61 @@ procedure TFormMain.FormCreate(Sender: TObject);
 var
   IsDark: Boolean;
   PageColor: TColor;
+  Largura, Altura: Integer;
 begin
   FHistory := TStringList.Create;
   FStyleFileNames := TStringList.Create;
 
   FWebFolder := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
   FStylesFolder := FWebFolder + 'styles\';
+
+  // MDviu.ini e opcional (TIniFile.Create nao falha se o arquivo nao existir;
+  // ReadString/ReadBool/ReadInteger so devolvem o default nesse caso) —
+  // todas as chaves abaixo sao opcionais, com o mesmo default que o programa
+  // ja usava sem o INI.
+  with TIniFile.Create(FWebFolder + 'MDviu.ini') do
+  try
+    // Editor preferido pro botao "Editar"/Ctrl+E, ver OpenInExternalEditor.
+    FEditorPreferido := ReadString('Geral', 'EditorPreferido', '');
+
+    // Highlight de sintaxe em blocos de codigo — default True, igual a
+    // constante ENABLE_SYNTAX_HIGHLIGHT em lib\script.js (ver BuildShellAndNavigate,
+    // que so mexe no JS embutido se isto vier False).
+    FHighlightSintaxe := ReadBool('Geral', 'HighlightSintaxe', True);
+
+    // Estilo padrao ao abrir (nome como aparece na combo "Estilo") — ver
+    // PopulateStyles pra ordem de prioridade (INI, depois sufixo "_DEF",
+    // depois o primeiro em ordem alfabetica).
+    FEstiloPadrao := ReadString('Geral', 'EstiloPadrao', '');
+
+    // Tamanho da janela — ausente do INI (0) mantem o tamanho do .dfm.
+    // Posicao sempre centralizada (Position = poScreenCenter no .dfm), nunca
+    // lembrada entre sessoes.
+    Largura := ReadInteger('Geral', 'Largura', 0);
+    Altura := ReadInteger('Geral', 'Altura', 0);
+    if Largura > 0 then
+      ClientWidth := Largura;
+    if Altura > 0 then
+      ClientHeight := Altura;
+
+    // As 3 caixinhas da barra — so o valor inicial, por isso tira o OnClick
+    // antes (eles chamam ExecuteScript/RenderCurrentFile, e o WebView2 ainda
+    // nem foi criado aqui — CreateWebView e so no fim deste FormCreate).
+    ChkNewWindow.OnClick := nil;
+    ChkHtml.OnClick := nil;
+    ChkWrap.OnClick := nil;
+    try
+      ChkNewWindow.Checked := ReadBool('Caixas', 'Janela', False);
+      ChkHtml.Checked := ReadBool('Caixas', 'Html', False);
+      ChkWrap.Checked := ReadBool('Caixas', 'Quebra', False);
+    finally
+      ChkNewWindow.OnClick := ChkNewWindowClick;
+      ChkHtml.OnClick := ChkHtmlClick;
+      ChkWrap.OnClick := ChkWrapClick;
+    end;
+  finally
+    Free;
+  end;
 
   if ParamCount >= 1 then
     FCurrentMDPath := ParamStr(1)
@@ -354,15 +410,30 @@ begin
     ComboStyles.Items.EndUpdate;
   end;
 
-  // O default e quem tem o sufixo "_DEF" no nome do ARQUIVO (ex.: "Claro_DEF"),
-  // mesmo a combo ja nao mostrando mais o sufixo.
+  // Estilo padrao ao abrir, em ordem de prioridade:
+  // 1. MDviu.ini [Geral] EstiloPadrao (nome como aparece na combo) — sobrepoe
+  //    o sufixo "_DEF" do nome do arquivo, se os dois existirem.
+  // 2. Arquivo cujo nome TEM o sufixo "_DEF" (ex.: "Claro_DEF.css") — so uma
+  //    referencia, nao e mais obrigatorio ter um.
+  // 3. Sem nenhum dos dois, o primeiro em ordem alfabetica.
   DefaultIndex := -1;
-  for var I := 0 to FStyleFileNames.Count - 1 do
-    if EndsText(DEFAULT_STYLE_SUFFIX, FStyleFileNames[I]) then
-    begin
-      DefaultIndex := I;
-      Break;
-    end;
+
+  if FEstiloPadrao <> '' then
+    for var I := 0 to ComboStyles.Items.Count - 1 do
+      if SameText(ComboStyles.Items[I], FEstiloPadrao) then
+      begin
+        DefaultIndex := I;
+        Break;
+      end;
+
+  if DefaultIndex < 0 then
+    for var I := 0 to FStyleFileNames.Count - 1 do
+      if EndsText(DEFAULT_STYLE_SUFFIX, FStyleFileNames[I]) then
+      begin
+        DefaultIndex := I;
+        Break;
+      end;
+
   if (DefaultIndex < 0) and (FStyleFileNames.Count > 0) then
     DefaultIndex := 0;
 
@@ -392,7 +463,16 @@ end;
 // classe sobrevive sozinha a troca de estilo e a abertura de outro arquivo.
 procedure TFormMain.ChkWrapClick(Sender: TObject);
 begin
-  EdgeBrowser1.ExecuteScript('setCodeWrap(' + IfThen(ChkWrap.Checked, 'true', 'false') + ');');
+  EdgeBrowser1.ExecuteScript('setCodeWrap(' + IfThen(ChkWrap.Checked, 'true', 'false') +
+    '); closeIndex();');
+end;
+
+// Checkbox "Janela" — so guarda a preferencia (lida direto em
+// OpenRelatedMdFile), nao muda nada na tela por si so; fecha o indice de
+// qualquer forma, igual as outras caixinhas da barra.
+procedure TFormMain.ChkNewWindowClick(Sender: TObject);
+begin
+  EdgeBrowser1.ExecuteScript('closeIndex();');
 end;
 
 // Os checkboxes da barra sao so a caixinha; o texto e um TLabel ao lado (com
@@ -422,7 +502,7 @@ end;
 procedure TFormMain.BuildShellAndNavigate;
 var
   MarkdownItJs, HljsJs, ScriptJs, Shell: string;
-  HljsLightCss, HljsDarkCss, UserCss: string;
+  HljsLightCss, HljsDarkCss, UserCss, IndexCss: string;
 begin
   // Protecao: um "</script" literal dentro do JS embutido fecharia a tag mais cedo.
   MarkdownItJs := StringReplace(ReadWebFile('lib\markdown-it.min.js'), '</script',
@@ -431,10 +511,20 @@ begin
     '<\/script', [rfReplaceAll, rfIgnoreCase]);
   ScriptJs := StringReplace(ReadWebFile('lib\script.js'), '</script', '<\/script',
     [rfReplaceAll, rfIgnoreCase]);
+  // MDviu.ini [Geral] HighlightSintaxe=0 desliga o highlight sem recompilar —
+  // so mexe no JS embutido se vier False; default (True) deixa a constante
+  // ENABLE_SYNTAX_HIGHLIGHT do script.js como esta.
+  if not FHighlightSintaxe then
+    ScriptJs := StringReplace(ScriptJs, 'const ENABLE_SYNTAX_HIGHLIGHT = true;',
+      'const ENABLE_SYNTAX_HIGHLIGHT = false;', []);
   // Mesma protecao, so que pra "</style" (tema de highlight.js, ver script.js/setStyle).
   HljsLightCss := StringReplace(ReadWebFile('lib\highlight-light.min.css'), '</style',
     '<\/style', [rfReplaceAll, rfIgnoreCase]);
   HljsDarkCss := StringReplace(ReadWebFile('lib\highlight-dark.min.css'), '</style',
+    '<\/style', [rfReplaceAll, rfIgnoreCase]);
+  // Visual fixo do indice (botao "Indice"/Ctrl+I) — nao depende do estilo
+  // escolhido na combo, por isso fica em lib\, nao em styles\ (ver MDviu.md).
+  IndexCss := StringReplace(ReadWebFile('lib\index.css'), '</style',
     '<\/style', [rfReplaceAll, rfIgnoreCase]);
   // CSS do estilo atual ja na pagina inicial: a primeira pintura sai com o
   // fundo certo (setStyle() depois so substitui pelo mesmo conteudo).
@@ -447,6 +537,7 @@ begin
     '<style id="user-style">' + UserCss + '</style>' +
     '<style id="hljs-light-theme">' + HljsLightCss + '</style>' +
     '<style id="hljs-dark-theme">' + HljsDarkCss + '</style>' +
+    '<style id="index-style">' + IndexCss + '</style>' +
     '</head><body>' +
     '<div id="content"></div>' +
     '<script>' + MarkdownItJs + '</script>' +
@@ -765,29 +856,20 @@ begin
 end;
 
 // Botao "Editar"/Ctrl+E — abre o arquivo atual num editor de texto externo
-// (o MDviu so visualiza, nao edita). Tenta o Notepad++ primeiro, nas duas
-// pastas padrao de instalacao do Windows (64 e 32 bits); se nao achar, usa
-// o editor associado a extensao ".txt" do Windows (normalmente o Bloco de
-// Notas) — fixo em ".txt", NAO a extensao do arquivo atual, porque um .md
-// pode estar associado ao proprio MDviu (ver "Abrir com" no MDviu.md), o
-// que reabriria aqui em vez de editar.
+// (o MDviu so visualiza, nao edita). Usa o EditorPreferido do MDviu.ini se
+// configurado (e o arquivo apontado ainda existir); senao usa o editor
+// associado a extensao ".txt" do Windows (normalmente o Bloco de Notas) —
+// fixo em ".txt", NAO a extensao do arquivo atual, porque um .md pode estar
+// associado ao proprio MDviu (ver "Abrir com" no MDviu.md), o que reabriria
+// aqui em vez de editar.
 procedure TFormMain.OpenInExternalEditor(const AFilePath: string);
 var
-  NppPaths: array[0..1] of string;
-  I: Integer;
   EditorPath: string;
   Buf: array[0..MAX_PATH] of Char;
 begin
-  EditorPath := '';
-
-  NppPaths[0] := GetEnvironmentVariable('ProgramFiles') + '\Notepad++\notepad++.exe';
-  NppPaths[1] := GetEnvironmentVariable('ProgramFiles(x86)') + '\Notepad++\notepad++.exe';
-  for I := Low(NppPaths) to High(NppPaths) do
-    if TFile.Exists(NppPaths[I]) then
-    begin
-      EditorPath := NppPaths[I];
-      Break;
-    end;
+  EditorPath := FEditorPreferido;
+  if (EditorPath <> '') and not TFile.Exists(EditorPath) then
+    EditorPath := ''; // caminho configurado nao existe mais — cai pro padrao
 
   if EditorPath = '' then
   begin
@@ -824,6 +906,8 @@ end;
 // externo (ver OpenInExternalEditor), pra mudancas que o MDviu nao faz.
 procedure TFormMain.ActEditExecute(Sender: TObject);
 begin
+  EdgeBrowser1.ExecuteScript('closeIndex();');
+
   if FCurrentMDPath = '' then
   begin
     ShowMessage('Nenhum arquivo aberto.');
@@ -837,6 +921,7 @@ end;
 // "Microsoft Print to PDF" ja aparece como impressora padrao do Windows.
 procedure TFormMain.ActPrintExecute(Sender: TObject);
 begin
+  EdgeBrowser1.ExecuteScript('closeIndex();');
   EdgeBrowser1.ShowPrintUI(TEdgeBrowser.TPrintUIDialogKind.Browser);
 end;
 
@@ -847,6 +932,8 @@ var
   Settings: ICoreWebView2PrintSettings;
   PdfPath: string;
 begin
+  EdgeBrowser1.ExecuteScript('closeIndex();');
+
   if FCurrentMDPath = '' then
   begin
     ShowMessage('Nenhum arquivo .md aberto.');
@@ -883,7 +970,15 @@ begin
   // behavior "smooth" depende da config de animacao do Windows (Chromium
   // respeita "reduzir movimento"/"mostrar animacoes") — sem "behavior" fica
   // sempre instantaneo, igual em qualquer maquina.
-  EdgeBrowser1.ExecuteScript('window.scrollTo(0, 0);');
+  EdgeBrowser1.ExecuteScript('window.scrollTo(0, 0); closeIndex();');
+end;
+
+// Ctrl+I / botao "Indice" — mostra um indice dos titulos (h1-h3) do arquivo
+// atual, em tela cheia, com navegacao por clique (toggleIndex em
+// lib\script.js monta a lista e cuida de abrir/fechar).
+procedure TFormMain.ActIndexExecute(Sender: TObject);
+begin
+  EdgeBrowser1.ExecuteScript('toggleIndex();');
 end;
 
 // Botao "Voltar" / Alt+Backspace — reabre o arquivo imediatamente anterior
@@ -891,6 +986,8 @@ end;
 // por link na mesma janela.
 procedure TFormMain.ActBackExecute(Sender: TObject);
 begin
+  EdgeBrowser1.ExecuteScript('closeIndex();');
+
   if FHistory.Count = 0 then
     Exit;
   FCurrentMDPath := FHistory[FHistory.Count - 1];
@@ -903,6 +1000,8 @@ end;
 // duplo clique (ex.: quando o MDviu ja esta aberto e voce quer trocar de arquivo).
 procedure TFormMain.ActOpenExecute(Sender: TObject);
 begin
+  EdgeBrowser1.ExecuteScript('closeIndex();');
+
   if not OpenDialog1.Execute(Handle) then
     Exit;
 
