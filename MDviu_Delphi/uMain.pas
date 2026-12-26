@@ -84,6 +84,9 @@ type
     FEditorPreferido: string; // MDviu.ini [Geral] EditorPreferido — caminho completo, vazio = usa o padrao do Windows
     FHighlightSintaxe: Boolean; // MDviu.ini [Geral] HighlightSintaxe — default True, ver BuildShellAndNavigate
     FEstiloPadrao: string;    // MDviu.ini [Geral] EstiloPadrao — nome como aparece na combo, ver PopulateStyles
+    FMermaidAtivo: Boolean;   // MDviu.ini [Mermaid] Enabled — default True, ver BuildShellAndNavigate/RenderCurrentFile
+    FMermaidCoresAtivo: Boolean; // MDviu.ini [Mermaid] CustomColors — default True, ver BuildMermaidColorConfigJson
+    FMermaidLoaded: Boolean;  // lib\mermaid.min.js ja injetado nesta janela (uma vez so, sob demanda)
     FStyleFileNames: TStringList; // nome de arquivo de cada item da combo, na mesma ordem/indice —
                                    // a combo mostra o nome sem "_DEF" (so estetica), o arquivo no disco mantem o sufixo
 
@@ -159,7 +162,7 @@ end;
 function LanguageForExtension(const AExt: string): string;
 const
   // Pares (extensao, linguagem do highlight.js).
-  ExtLang: array[0..42, 0..1] of string = (
+  ExtLang: array[0..41, 0..1] of string = (
     // Delphi
     ('.pas', 'delphi'), ('.dpr', 'delphi'), ('.dfm', 'delphi'), ('.dpk', 'delphi'),
     ('.inc', 'delphi'),
@@ -167,8 +170,11 @@ const
     ('.html', 'html'), ('.htm', 'html'), ('.js', 'javascript'), ('.ts', 'typescript'),
     ('.css', 'css'), ('.php', 'php'), ('.asp', 'vbscript-html'),
     // Dados e configuracao
+    // .svg NAO entra aqui: e extensao de imagem (ver ImageMimeType), e o
+    // check de imagem em RenderCurrentFile roda ANTES desta funcao — um
+    // .svg nunca chegaria a usar este mapeamento mesmo se estivesse aqui.
     ('.json', 'json'), ('.xml', 'xml'), ('.dproj', 'xml'), ('.groupproj', 'xml'),
-    ('.config', 'xml'), ('.manifest', 'xml'), ('.svg', 'xml'), ('.xsd', 'xml'),
+    ('.config', 'xml'), ('.manifest', 'xml'), ('.xsd', 'xml'),
     ('.xsl', 'xml'), ('.yml', 'yaml'), ('.yaml', 'yaml'), ('.ini', 'ini'),
     ('.toml', 'ini'), ('.sql', 'sql'),
     // Scripts
@@ -187,6 +193,36 @@ begin
   for I := Low(ExtLang) to High(ExtLang) do
     if ExtLang[I, 0] = AExt then
       Exit(ExtLang[I, 1]);
+end;
+
+// Extensao (com ponto, minuscula) -> MIME type, so pras imagens que o <img>
+// do HTML sabe mostrar. Vazio = extensao nao reconhecida como imagem. Usada
+// tanto por ImageToDataUri (![](foo.png) dentro de um .md) quanto por
+// RenderCurrentFile (link direto pra uma imagem, ou "Abrir..."/arrastar um
+// arquivo de imagem) — um unico lugar pra essa lista, ver MDviu.md.
+function ImageMimeType(const AExt: string): string;
+const
+  MimeExts: array[0..6] of string = ('.jpg', '.jpeg', '.png', '.gif', '.svg', '.webp', '.bmp');
+  MimeTypes: array[0..6] of string = ('image/jpeg', 'image/jpeg', 'image/png', 'image/gif',
+    'image/svg+xml', 'image/webp', 'image/bmp');
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := Low(MimeExts) to High(MimeExts) do
+    if MimeExts[I] = AExt then
+      Exit(MimeTypes[I]);
+end;
+
+// Tem bloco ```mermaid (ou ~~~mermaid) no texto do .md? So uma deteccao
+// rapida pra decidir se vale a pena carregar lib\mermaid.min.js (~3 MB) —
+// nao precisa ser perfeita, o pior caso (falso positivo raro) so carrega a
+// biblioteca a toa uma vez; markdown-it continua sendo quem decide de
+// verdade quais blocos sao fence (ver highlight() em script.js).
+function ContainsMermaidFence(const AText: string): Boolean;
+begin
+  Result := TRegEx.IsMatch(AText, '^[ \t]{0,3}(`{3,}|~{3,})[ \t]*mermaid\b',
+    [roMultiLine, roIgnoreCase]);
 end;
 
 // Le do CSS do estilo se ele e escuro (--mdviu-theme: dark) e a cor de fundo
@@ -284,6 +320,19 @@ begin
     // PopulateStyles pra ordem de prioridade (INI, depois sufixo "_DEF",
     // depois o primeiro em ordem alfabetica).
     FEstiloPadrao := ReadString('Geral', 'EstiloPadrao', '');
+
+    // Renderiza fluxograma Mermaid (```mermaid) em vez de so mostrar o
+    // codigo — default True. Desligar se achar pesado (lib\mermaid.min.js,
+    // ~3 MB, so carrega quando o arquivo tem um bloco desses — ver
+    // RenderCurrentFile e BuildShellAndNavigate).
+    FMermaidAtivo := ReadBool('Mermaid', 'Enabled', True);
+
+    // Cores personalizadas do fluxograma (secao [Mermaid] do INI, ver
+    // BuildMermaidColorConfigJson) — default True, mas so faz efeito nas
+    // chaves de cor que estiverem preenchidas (todas vazias por padrao).
+    // Com False, ignora essa secao inteira e usa sempre a cor padrao do
+    // Mermaid, sem precisar comentar/apagar as chaves de cor.
+    FMermaidCoresAtivo := ReadBool('Mermaid', 'CustomColors', True);
 
     // Tamanho da janela — ausente do INI (0) mantem o tamanho do .dfm.
     // Posicao sempre centralizada (Position = poScreenCenter no .dfm), nunca
@@ -517,6 +566,12 @@ begin
   if not FHighlightSintaxe then
     ScriptJs := StringReplace(ScriptJs, 'const ENABLE_SYNTAX_HIGHLIGHT = true;',
       'const ENABLE_SYNTAX_HIGHLIGHT = false;', []);
+  // Mesma ideia, pra MDviu.ini [Geral] Mermaid=0 — bloco ```mermaid continua
+  // mostrado como codigo (lib\mermaid.min.js nem chega a ser lido do disco,
+  // ver RenderCurrentFile).
+  if not FMermaidAtivo then
+    ScriptJs := StringReplace(ScriptJs, 'const ENABLE_MERMAID = true;',
+      'const ENABLE_MERMAID = false;', []);
   // Mesma protecao, so que pra "</style" (tema de highlight.js, ver script.js/setStyle).
   HljsLightCss := StringReplace(ReadWebFile('lib\highlight-light.min.css'), '</style',
     '<\/style', [rfReplaceAll, rfIgnoreCase]);
@@ -556,14 +611,9 @@ end;
 // disco e embute como data: URI (base64) direto no texto do .md antes de
 // mandar pro JS — nao depende de rede, CORS ou origem nenhuma.
 function TFormMain.ImageToDataUri(const AImgPath: string): string;
-const
-  MimeExts: array[0..6] of string = ('.jpg', '.jpeg', '.png', '.gif', '.svg', '.webp', '.bmp');
-  MimeTypes: array[0..6] of string = ('image/jpeg', 'image/jpeg', 'image/png', 'image/gif',
-    'image/svg+xml', 'image/webp', 'image/bmp');
 var
-  Decoded, FullPath, Ext, Mime: string;
+  Decoded, FullPath, Mime: string;
   Bytes: TBytes;
-  I, MimeIndex: Integer;
   Encoder: TBase64Encoding;
 begin
   Result := '';
@@ -577,18 +627,10 @@ begin
   if not TFile.Exists(FullPath) then
     Exit;
 
-  Ext := LowerCase(ExtractFileExt(FullPath));
-  MimeIndex := -1;
-  for I := Low(MimeExts) to High(MimeExts) do
-    if MimeExts[I] = Ext then
-    begin
-      MimeIndex := I;
-      Break;
-    end;
-  if MimeIndex < 0 then
+  Mime := ImageMimeType(LowerCase(ExtractFileExt(FullPath)));
+  if Mime = '' then
     Exit; // extensao desconhecida — deixa o <img> como estava (vai so nao carregar)
 
-  Mime := MimeTypes[MimeIndex];
   Bytes := TFile.ReadAllBytes(FullPath);
 
   // TNetEncoding.Base64 default quebra linha a cada 76 chars (estilo MIME) —
@@ -625,7 +667,7 @@ end;
 
 procedure TFormMain.RenderCurrentFile(AIsBack: Boolean);
 var
-  MdText, FileName, Css, Lang: string;
+  MdText, FileName, Css, Lang, MermaidCss: string;
 begin
   try
     // Tem que capturar a posicao de rolagem ANTES de trocar o CSS — setStyle
@@ -648,24 +690,70 @@ begin
       Exit;
     end;
 
-    MdText := TFile.ReadAllText(FCurrentMDPath);
     FileName := ExtractFileName(FCurrentMDPath);
-    // Extensao reconhecida (ver LanguageForExtension) e diferente de .md —
-    // trata o arquivo inteiro como codigo-fonte (highlight.js), nao Markdown.
-    // Cobre tanto o botao "Abrir..." quanto clicar num link local pra esse
-    // arquivo dentro de um .md ja aberto (os dois caem aqui).
-    Lang := LanguageForExtension(LowerCase(ExtractFileExt(FCurrentMDPath)));
 
-    if Lang <> '' then
-      EdgeBrowser1.ExecuteScript('renderSource(' + JsStringLiteral(MdText) + ', ' +
-        JsStringLiteral(FileName) + ', ' + JsStringLiteral(FCurrentMDPath) + ', ' +
-        IfThen(AIsBack, 'true', 'false') + ', ' + JsStringLiteral(Lang) + ');')
+    if ImageMimeType(LowerCase(ExtractFileExt(FCurrentMDPath))) <> '' then
+    begin
+      // Link direto pra uma imagem (ou "Abrir.../arrastar" nela): em vez de ler
+      // os bytes como texto (viraria lixo binario na tela), monta um .md
+      // sintetico de uma linha so com a imagem, e reusa o mesmo mecanismo de
+      // ![](foo.png) dentro de um .md normal (InlineLocalImages/ImageToDataUri
+      // acima) — mesma janela, mesmo "Voltar", como um navegador mostrando uma
+      // imagem direto (ver MDviu.md).
+      MdText := InlineLocalImages('![' + FileName + '](' + FileName + ')');
+      EdgeBrowser1.ExecuteScript('renderMD(' + JsStringLiteral(MdText) + ', ' +
+        JsStringLiteral(FileName) + ', false, ' +
+        JsStringLiteral(FCurrentMDPath) + ', ' + IfThen(AIsBack, 'true', 'false') + ');');
+    end
     else
     begin
-      MdText := InlineLocalImages(MdText);
-      EdgeBrowser1.ExecuteScript('renderMD(' + JsStringLiteral(MdText) + ', ' +
-        JsStringLiteral(FileName) + ', ' + IfThen(ChkHtml.Checked, 'true', 'false') + ', ' +
-        JsStringLiteral(FCurrentMDPath) + ', ' + IfThen(AIsBack, 'true', 'false') + ');');
+      MdText := TFile.ReadAllText(FCurrentMDPath);
+      // Extensao reconhecida (ver LanguageForExtension) e diferente de .md —
+      // trata o arquivo inteiro como codigo-fonte (highlight.js), nao Markdown.
+      // Cobre tanto o botao "Abrir..." quanto clicar num link local pra esse
+      // arquivo dentro de um .md ja aberto (os dois caem aqui).
+      Lang := LanguageForExtension(LowerCase(ExtractFileExt(FCurrentMDPath)));
+
+      if Lang <> '' then
+        EdgeBrowser1.ExecuteScript('renderSource(' + JsStringLiteral(MdText) + ', ' +
+          JsStringLiteral(FileName) + ', ' + JsStringLiteral(FCurrentMDPath) + ', ' +
+          IfThen(AIsBack, 'true', 'false') + ', ' + JsStringLiteral(Lang) + ');')
+      else
+      begin
+        // Mermaid (```mermaid): lib\mermaid.min.js (~3 MB) NAO fica na Shell
+        // (BuildShellAndNavigate) porque estouraria os 2 MB do NavigateToString
+        // (ver MDviu.md) — so e lida do disco e injetada por ExecuteScript (sem
+        // esse teto) na primeira vez que um arquivo com esse bloco e aberto
+        // nesta janela; os demais arquivos continuam abrindo sem esse custo.
+        if FMermaidAtivo and ContainsMermaidFence(MdText) and not FMermaidLoaded then
+        begin
+          EdgeBrowser1.ExecuteScript(ReadWebFile('lib\mermaid.min.js'));
+          // Cores personalizadas (lib\mermaid.css, duas secoes por atributo
+          // data-mdviu-theme — ver injectMermaidColorsCss em lib\script.js) —
+          // so uma vez, junto com a biblioteca; o arquivo nao muda em tempo
+          // de execucao, entao nao precisa reler a cada arquivo aberto depois.
+          if FMermaidCoresAtivo then
+          begin
+            MermaidCss := ReadWebFile('lib\mermaid.css');
+            if MermaidCss <> '' then
+              EdgeBrowser1.ExecuteScript('injectMermaidColorsCss(' +
+                JsStringLiteral(MermaidCss) + ');');
+          end;
+          FMermaidLoaded := True;
+        end;
+
+        MdText := InlineLocalImages(MdText);
+        EdgeBrowser1.ExecuteScript('renderMD(' + JsStringLiteral(MdText) + ', ' +
+          JsStringLiteral(FileName) + ', ' + IfThen(ChkHtml.Checked, 'true', 'false') + ', ' +
+          JsStringLiteral(FCurrentMDPath) + ', ' + IfThen(AIsBack, 'true', 'false') + ');');
+
+        // Chamada sempre que o Mermaid estiver ligado (so faz algo se achar bloco
+        // pra desenhar E a biblioteca ja estiver carregada — ver renderMermaidBlocks
+        // em lib\script.js); sem isso, mesmo com a biblioteca pronta, o fluxograma
+        // ficaria so no bloco de codigo de fallback que o highlight() desenhou.
+        if FMermaidAtivo then
+          EdgeBrowser1.ExecuteScript('renderMermaidBlocks();');
+      end;
     end;
 
     // Link tipo "outro.md#secao": depois de renderizar o arquivo novo (que ja

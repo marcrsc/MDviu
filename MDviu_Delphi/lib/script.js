@@ -8,6 +8,13 @@ const contentEl = document.getElementById("content");
 // interface pra isso por enquanto — so trocar aqui e recompilar).
 const ENABLE_SYNTAX_HIGHLIGHT = true;
 
+// Liga/desliga o fluxograma Mermaid (```mermaid) — controlada pelo MDviu.ini
+// [Geral] Mermaid (ver BuildShellAndNavigate em uMain.pas, que troca "true"
+// por "false" aqui se desligado). Desligado ou com erro no fluxograma, o
+// bloco continua mostrado como codigo (ver highlight() e renderMermaidBlocks
+// mais abaixo) — nunca quebra a pagina.
+const ENABLE_MERMAID = true;
+
 // Botao "Copiar" de cada bloco de codigo (ver addCopyButtons abaixo) — estilo
 // proprio, injetado aqui mesmo (nao depende de mexer nos 3 CSS do projeto).
 // Fundo escuro semi-transparente funciona em cima de qualquer <pre>, claro
@@ -23,9 +30,27 @@ const ENABLE_SYNTAX_HIGHLIGHT = true;
         // :focus-visible (nao :focus): visivel com foco de TECLADO (Tab); o
         // foco que sobra do clique nao prende o botao na tela sem o mouse.
         "pre:hover .mdviu-copy-btn,.mdviu-copy-btn:focus-visible{opacity:1}" +
-        ".mdviu-copy-btn:hover{background:rgba(0,0,0,.75)}";
+        ".mdviu-copy-btn:hover{background:rgba(0,0,0,.75)}" +
+        // Fluxograma Mermaid renderizado (ver renderMermaidBlocks abaixo):
+        // centralizado, com rolagem horizontal propria se for mais largo que
+        // a tela (em vez de estourar o layout da pagina).
+        ".mdviu-mermaid-rendered{text-align:center;overflow-x:auto;margin:1em 0}" +
+        ".mdviu-mermaid-rendered svg{max-width:100%}";
     document.head.appendChild(style);
 })();
+
+function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Bloco de codigo fallback pro ```mermaid — igual a um bloco comum (mesmo
+// highlight de "nao reconhecido"), so com o texto original guardado em
+// data-mermaid-src (encodeURIComponent: sem aspas/</>/& que precisariam de
+// escape no atributo) pra renderMermaidBlocks() achar depois.
+function mermaidFallbackHtml(code) {
+    return '<pre class="mdviu-mermaid" data-mermaid-src="' + encodeURIComponent(code) + '">' +
+        "<code>" + escapeHtml(code) + "</code></pre>";
+}
 
 const md = window.markdownit({
     html: false,
@@ -37,6 +62,14 @@ const md = window.markdownit({
     // todas as linguagens). Retornar "" cai no escape padrao do markdown-it
     // (linguagem nao reconhecida, ou highlight desligado pela flag acima).
     highlight: function (code, lang) {
+        // ```mermaid vira um bloco de codigo normal (fallback), com o texto
+        // original guardado em data-mermaid-src — renderMermaidBlocks() troca
+        // pelo desenho depois, so se a biblioteca estiver carregada (ver
+        // RenderCurrentFile em uMain.pas). Desligado pelo INI ou erro no
+        // fluxograma: fica nesse fallback mesmo, igual a um bloco comum.
+        if (ENABLE_MERMAID && lang === "mermaid") {
+            return mermaidFallbackHtml(code);
+        }
         if (!ENABLE_SYNTAX_HIGHLIGHT || !lang || !window.hljs || !window.hljs.getLanguage(lang)) {
             return "";
         }
@@ -464,8 +497,149 @@ function renderMD(text, filename, allowHtml, fullPath, isBack) {
     finishRender(fullPath, filename, isBack, anchor);
 }
 
-function escapeHtml(s) {
-    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Chamado pelo Delphi (ExecuteScript) uma vez so, logo depois de carregar
+// lib\mermaid.min.js, com o texto bruto de lib\mermaid.css (duas secoes,
+// [data-mdviu-theme="light"]/[data-mdviu-theme="dark"], com as variaveis CSS
+// customizadas tipo --primaryColor, --lineColor etc. — ver esse arquivo).
+// So injeta um <style> com esse texto; quem LE essas variaveis pra montar o
+// CSS de verdade (contra os seletores do SVG do Mermaid) e buildMermaidColorCss,
+// chamada a cada desenho por renderMermaidBlocks().
+function injectMermaidColorsCss(cssText) {
+    let varsEl = document.getElementById("mdviu-mermaid-vars");
+    if (!varsEl) {
+        varsEl = document.createElement("style");
+        varsEl.id = "mdviu-mermaid-vars";
+        document.head.appendChild(varsEl);
+    }
+    varsEl.textContent = cssText || "";
+}
+
+// Le as variaveis customizadas (--primaryColor, --lineColor etc., injetadas
+// por injectMermaidColorsCss a partir de lib\mermaid.css) na secao do tema
+// ATUAL (renderMermaidBlocks ja setou o atributo data-mdviu-theme no
+// <html>), e devolve o texto do <style> com as regras CSS reais contra o SVG
+// do Mermaid. Variavel vazia ou ausente = sem regra pra ela (cor padrao do
+// Mermaid, sem forcar nada).
+//
+// Por que CSS com !important em vez de themeVariables do mermaid.initialize:
+// testado na pratica — nos temas prontos ("default"/"dark") o Mermaid SO
+// respeita alguns overrides de themeVariables (ex.: lineColor), outros
+// (ex.: primaryColor) sao recalculados por dentro e o override e ignorado;
+// so o tema "base" respeita todos, mas aí perde todo o visual ja pronto do
+// "default"/"dark" nos elementos que o usuario NAO personalizou. CSS com
+// !important por cima do SVG ja desenhado funciona igual nos dois temas,
+// sem esse efeito colateral.
+function buildMermaidColorCss() {
+    const root = getComputedStyle(document.documentElement);
+    const v = (name) => root.getPropertyValue("--" + name).trim();
+
+    const rules = [];
+    const push = (selector, prop, value) => {
+        if (value) rules.push(selector + "{" + prop + ":" + value + " !important}");
+    };
+
+    const background = v("background");
+    if (background) rules.push(".mdviu-mermaid-rendered{background:" + background + "}");
+
+    // Nos comuns (qualquer forma) — base pras 3 cores principais; os 4
+    // overrides por forma (shapeSelectors abaixo) entram DEPOIS no mesmo
+    // array, pra ganhar de empate de especificidade CSS (mesmo seletor:
+    // classe + tag) quando o usuario configurar as duas coisas.
+    const anyShape = ".mdviu-mermaid-rendered .node rect,.mdviu-mermaid-rendered .node circle," +
+        ".mdviu-mermaid-rendered .node ellipse,.mdviu-mermaid-rendered .node polygon," +
+        ".mdviu-mermaid-rendered .node path";
+    push(anyShape, "fill", v("primaryColor"));
+    push(anyShape, "stroke", v("primaryBorderColor"));
+    push(".mdviu-mermaid-rendered .node .nodeLabel", "color", v("primaryTextColor"));
+
+    push(".mdviu-mermaid-rendered .flowchart-link,.mdviu-mermaid-rendered .edgePath .path",
+        "stroke", v("lineColor"));
+
+    const edgeLabelBackground = v("edgeLabelBackground");
+    if (edgeLabelBackground) {
+        const edgeLabelSel = ".mdviu-mermaid-rendered .edgeLabel," +
+            ".mdviu-mermaid-rendered .edgeLabel rect,.mdviu-mermaid-rendered .labelBkg";
+        rules.push(edgeLabelSel + "{background-color:" + edgeLabelBackground +
+            " !important;fill:" + edgeLabelBackground + " !important}");
+    }
+    push(".mdviu-mermaid-rendered .edgeLabel", "color", v("edgeLabelTextColor"));
+
+    push(".mdviu-mermaid-rendered .cluster rect", "fill", v("clusterBkg"));
+    push(".mdviu-mermaid-rendered .cluster rect", "stroke", v("clusterBorder"));
+
+    // Por forma: so cilindro (path) e circulo (circle) saem isolados de
+    // verdade — retangulo/estadio dividem a tag "rect" entre si, e
+    // losango/hexagono/sub-rotina dividem "polygon" (ver MDviu.md).
+    const shapeSelectors = {
+        rect: ".mdviu-mermaid-rendered .node rect",
+        circle: ".mdviu-mermaid-rendered .node circle",
+        polygon: ".mdviu-mermaid-rendered .node polygon",
+        path: ".mdviu-mermaid-rendered .node path",
+    };
+    for (const shape in shapeSelectors) {
+        push(shapeSelectors[shape], "fill", v(shape + "Fill"));
+        push(shapeSelectors[shape], "stroke", v(shape + "Stroke"));
+    }
+
+    return rules.join("");
+}
+
+// Chamado pelo Delphi (ExecuteScript) depois de todo renderMD(), so se o
+// MDviu.ini tiver Mermaid ligado (ver RenderCurrentFile em uMain.pas). Troca
+// cada bloco ```mermaid (fallback montado em mermaidFallbackHtml, acima) pelo
+// SVG desenhado — se a biblioteca ainda nao foi carregada (nenhum arquivo
+// nesta janela teve bloco Mermaid ate agora) ou nao achar nenhum bloco, nao
+// faz nada. Erro no fluxograma (texto invalido): o catch deixa o fallback
+// como esta, sem quebrar o resto da pagina.
+let mermaidDiagramCounter = 0;
+
+function renderMermaidBlocks() {
+    if (typeof mermaid === "undefined") return;
+    const blocks = contentEl.querySelectorAll("pre.mdviu-mermaid");
+    if (blocks.length === 0) return;
+
+    const isDark = getComputedStyle(document.documentElement)
+        .getPropertyValue("--mdviu-theme").trim() === "dark";
+    // Reinicializa a cada chamada: o tema pode ter mudado desde a ultima vez
+    // (troca de estilo, ou outro arquivo aberto depois).
+    mermaid.initialize({ startOnLoad: false, theme: isDark ? "dark" : "default" });
+
+    // Espelha o tema atual num atributo (CSS nao consegue usar uma variavel
+    // como condicao de seletor) — e o que faz lib\mermaid.css escolher a
+    // secao [data-mdviu-theme="light"] ou ="dark" sozinho.
+    document.documentElement.setAttribute("data-mdviu-theme", isDark ? "dark" : "light");
+
+    // CSS de cor personalizada: reconstruido toda vez (barato, so texto) pra
+    // acompanhar troca de estilo sem precisar o Delphi reenviar nada — ve as
+    // variaveis da secao certa de lib\mermaid.css (ja injetadas por
+    // injectMermaidColorsCss) atraves do atributo logo acima.
+    let styleEl = document.getElementById("mdviu-mermaid-custom-colors");
+    if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = "mdviu-mermaid-custom-colors";
+        document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = buildMermaidColorCss();
+
+    blocks.forEach((pre) => {
+        const source = decodeURIComponent(pre.dataset.mermaidSrc || "");
+        if (!source) return;
+        const id = "mdviu-mermaid-" + (mermaidDiagramCounter++);
+        // mermaid.render() num texto invalido, alem de rejeitar a Promise,
+        // injeta sozinho um SVG de erro ("bomba") solto em document.body —
+        // mermaid.parse() rejeita do mesmo jeito mas SEM esse efeito colateral,
+        // por isso valida com ele antes. So assim o fallback (bloco de codigo)
+        // fica mesmo intacto, sem nada estranho sobrando na pagina.
+        mermaid.parse(source).then(() => mermaid.render(id, source)).then((result) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "mdviu-mermaid-rendered";
+            wrapper.innerHTML = result.svg;
+            pre.replaceWith(wrapper);
+            if (result.bindFunctions) result.bindFunctions(wrapper);
+        }).catch(() => {
+            // Fluxograma com erro de sintaxe — mantem o bloco de codigo (fallback).
+        });
+    });
 }
 
 // Chamado pelo Delphi (ExecuteScript) quando o arquivo aberto NAO e .md, mas

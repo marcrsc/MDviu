@@ -359,7 +359,7 @@ object FormMain: TFormMain
     Filter = 
       'Arquivos Markdown|*.md|Codigo-fonte e texto|*.pas;*.dpr;*.dfm;*.' +
       'dpk;*.inc;*.html;*.htm;*.js;*.ts;*.css;*.php;*.asp;*.json;*.xml;' +
-      '*.dproj;*.groupproj;*.config;*.manifest;*.svg;*.xsd;*.xsl;*.yml;' +
+      '*.dproj;*.groupproj;*.config;*.manifest;*.xsd;*.xsl;*.yml;' +
       '*.yaml;*.ini;*.toml;*.sql;*.bat;*.cmd;*.ps1;*.sh;*.py;*.pyw;*.vb' +
       's;*.vb;*.cs;*.java;*.cpp;*.h;*.txt;*.log;*.csv;*.diff;*.patch|To' +
       'dos os arquivos|*.*'

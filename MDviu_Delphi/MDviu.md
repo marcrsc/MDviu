@@ -19,6 +19,7 @@ construido em Delphi (RAD Studio 37.0) usando `TEdgeBrowser` (WebView2).
 - [Html cru opcional](#html-cru-opcional)
 - [Quebras de linha](#quebras-de-linha)
 - [Imagens](#imagens)
+- [Fluxograma mermaid](#fluxograma-mermaid)
 - [Destaque de sintaxe em blocos de codigo](#destaque-de-sintaxe-em-blocos-de-codigo)
 - [Abrir codigo fonte direto](#abrir-codigo-fonte-direto)
 - [Copiar bloco de codigo](#copiar-bloco-de-codigo)
@@ -58,6 +59,8 @@ Todos estes arquivos moram ao lado de `MDviu.exe` e sao obrigatorios:
 | `lib\highlight.min.js` | Destaque de sintaxe em bloco de codigo (ver [Destaque de sintaxe em blocos de codigo](#destaque-de-sintaxe-em-blocos-de-codigo)) |
 | `lib\highlight-light.min.css` / `lib\highlight-dark.min.css` | Tema de cor do highlight.js, claro e escuro — NAO aparecem na combo "Estilo" por estarem em `lib\`, nao em `styles\` |
 | `lib\index.css` | Visual fixo do indice automatico (ver [Indice automatico](#indice-automatico)) — mesmo motivo, fica em `lib\`, nao em `styles\` |
+| `lib\mermaid.min.js` | Desenha fluxograma Mermaid (ver [Fluxograma mermaid](#fluxograma-mermaid)) — so e lido do disco se o MDviu.ini tiver Mermaid ligado E o arquivo aberto tiver um bloco desses; sem ele (ou com Mermaid desligado), o bloco so continua aparecendo como codigo, sem travar nem avisar erro |
+| `lib\mermaid.css` | Cores personalizadas do fluxograma Mermaid (ver [Cores personalizadas](#cores-personalizadas)) — mesma condicao do `mermaid.min.js` acima pra ser lido; sem ele (ou com `CustomColors=0`), o fluxograma sai com a cor padrao do Mermaid |
 | `styles\*.css` | Um arquivo por estilo disponivel na combo "Estilo" |
 
 **Opcional** (nao obrigatorio — sem ele, o programa usa os valores padrao):
@@ -81,19 +84,23 @@ comportamento padrao normalmente.
 | `Geral` | `EstiloPadrao` | (vazio) | Nome do estilo padrao ao abrir, como aparece na combo "Estilo" — ver [Estilos css editaveis](#estilos-css-editaveis) pra ordem de prioridade |
 | `Geral` | `HighlightSintaxe` | `1` | Liga (`1`) ou desliga (`0`) o highlight de sintaxe em blocos de codigo, sem precisar recompilar (ver [Destaque de sintaxe em blocos de codigo](#destaque-de-sintaxe-em-blocos-de-codigo)) |
 | `Geral` | `Largura` / `Altura` | (vazio) | Tamanho da janela ao abrir, em pixels — vazio ou `0` mantem o tamanho definido no programa. Posicao sempre centralizada na tela (`poScreenCenter`), nao e configuravel |
+| `Mermaid` | `Enabled` | `1` | Liga/desliga a renderizacao de fluxograma Mermaid — ver [Fluxograma mermaid](#fluxograma-mermaid) |
+| `Mermaid` | `CustomColors` | `1` | Liga as cores de `lib\mermaid.css` (todas opcionais, nenhuma preenchida por padrao) — ver [Cores personalizadas](#cores-personalizadas) |
 | `Caixas` | `Janela` / `Html` / `Quebra` | `0` | Estado inicial das 3 caixinhas da barra de ferramentas (`1` = marcada) — ver [Barra de ferramentas e atalhos](#barra-de-ferramentas-e-atalhos). `Html` so afeta o arquivo aberto ao iniciar: continua resetando sozinha a cada arquivo diferente, por seguranca |
 
 ## Bibliotecas de terceiros
 
 Todas rodam 100% client-side dentro do WebView2 (sem rede em tempo de uso) —
 embutidas inline no HTML por `BuildShellAndNavigate` em `uMain.pas`, igual
-descrito em [Arquitetura](#arquitetura).
+descrito em [Arquitetura](#arquitetura). **Excecao: Mermaid**, carregado a
+parte e so sob demanda — ver [Fluxograma mermaid](#fluxograma-mermaid).
 
 | Biblioteca | Versao | Site / onde baixar | Licenca |
 |---|---|---|---|
 | markdown-it | 14.1.0 | <https://github.com/markdown-it/markdown-it> — build minificado via jsDelivr/unpkg: `https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js` | MIT |
 | highlight.js | 11.12.0 | <https://highlightjs.org/download> — build customizado com "Select all languages" (repositorio: <https://github.com/highlightjs/highlight.js>) | BSD-3-Clause |
 | Temas highlight.js ("Default" / "GitHub Dark") | 11.12.0 | Incluidos no mesmo build de `highlight.js` acima, pasta `styles/` do zip | BSD-3-Clause |
+| Mermaid | 10.9.8 | <https://mermaid.js.org> — build UMD via jsDelivr: `https://cdn.jsdelivr.net/npm/mermaid@10.9.8/dist/mermaid.min.js` (repositorio: <https://github.com/mermaid-js/mermaid>) | MIT |
 
 ## Arquitetura
 
@@ -357,6 +364,111 @@ por varias linhas em branco):
   sintaxe Markdown (`![alt](caminho)`), nao mexe em HTML cru — um
   `<img src="relativo.jpg">` cru so carrega se o caminho for absoluto
   (`http://`/`https://`).
+- **Link direto pra um arquivo de imagem** (`[texto](foto.png)`, sem `!`
+  na frente — diferente do embed acima): clicar abre a imagem na mesma
+  janela, como se fosse outro documento, igual um navegador abrindo um link
+  de imagem direto. `RenderCurrentFile` (`uMain.pas`) detecta a extensao de
+  imagem ANTES de tentar ler como texto/Markdown/codigo-fonte, monta um `.md`
+  sintetico de uma linha so com essa imagem e reusa o mesmo mecanismo do
+  item acima — mesmo historico (`Voltar` funciona igual).
+
+## Fluxograma mermaid
+
+Bloco ` ```mermaid ` vira um desenho (SVG) em vez de aparecer como codigo.
+Qualquer tipo de diagrama do Mermaid funciona (flowchart, sequenceDiagram,
+classDiagram, pie, journey, mindmap, gitGraph etc.) — o MDviu so olha se o
+bloco esta marcado como `mermaid`, quem decide o tipo e o proprio texto.
+
+- **Liga/desliga**: `MDviu.ini [Mermaid] Enabled` (`1` = padrao). Desligado,
+  ou se o fluxograma tiver erro de sintaxe, o bloco so continua aparecendo
+  como codigo — nunca quebra a pagina.
+- **Carregamento sob demanda**: `lib\mermaid.min.js` (~3 MB) NAO fica
+  embutido na pagina inicial (`BuildShellAndNavigate`) feito as outras
+  bibliotecas — o `NavigateToString` do WebView2 tem um teto de 2 MB pro
+  texto que recebe de uma vez, e so essa biblioteca ja estoura isso sozinha.
+  Em vez disso, `RenderCurrentFile` le o arquivo do disco e injeta por
+  `ExecuteScript` (sem esse teto) na primeira vez que um arquivo com bloco
+  mermaid abre nesta janela (`ContainsMermaidFence`/`FMermaidLoaded`) — os
+  demais arquivos (com ou sem mermaid) continuam abrindo sem esse custo.
+- **Erro de sintaxe no fluxograma**: `mermaid.render()` chamado direto num
+  texto invalido, alem de rejeitar, injeta sozinho um SVG de erro solto em
+  `document.body` (efeito colateral da propria biblioteca). Por isso
+  `renderMermaidBlocks()` (`script.js`) valida antes com `mermaid.parse()` —
+  rejeita do mesmo jeito mas sem esse efeito colateral — e so chama
+  `render()` se passar; falhando, o bloco de codigo (fallback, montado por
+  `mermaidFallbackHtml`) fica como esta.
+- **Tema claro/escuro**: segue o `--mdviu-theme` do CSS ativo, igual ao
+  highlight de codigo (ver [proxima secao](#destaque-de-sintaxe-em-blocos-de-codigo)).
+
+### Cores personalizadas
+
+`MDviu.ini [Mermaid] CustomColors` (`1` = padrao) liga as cores de
+`lib\mermaid.css`, se alguma variavel estiver preenchida — todas vazias por
+padrao (cor normal do Mermaid). Com `CustomColors=0`, o arquivo inteiro e
+ignorado, sem precisar apagar/comentar cada variavel.
+
+As cores em si NAO ficam no `MDviu.ini` — ficam em `lib\mermaid.css`,
+coerente com o resto do programa (estilo e sempre CSS, em `styles\*.css`;
+o INI so liga/desliga comportamento). As variaveis usadas ali (`--primaryColor`,
+`--lineColor` etc.) sao nomes customizados deste programa, iguais aos das
+"theme variables" do proprio Mermaid so pra ficar familiar — o Mermaid nao
+le esse arquivo nem sabe que ele existe; quem traduz essas variaveis pras
+regras CSS de verdade (contra o SVG que o Mermaid desenha) e
+`buildMermaidColorCss` em `script.js`.
+
+**Duas secoes, uma por tema**, no mesmo arquivo: `[data-mdviu-theme="light"]`
+vale pro estilo ativo sem `--mdviu-theme: dark;` no CSS (Claro, Compacto,
+Largo), `[data-mdviu-theme="dark"]` pro que tiver (Escuro) — a secao certa
+e escolhida sozinha conforme o estilo ativo NO MOMENTO de desenhar
+(`renderMermaidBlocks` em `script.js` espelha o tema atual nesse atributo,
+porque CSS nao consegue usar uma variavel como condicao de seletor), entao
+trocar de estilo na combo troca a cor tambem, sem reabrir o arquivo nem
+recarregar a biblioteca. Pode preencher so uma das duas secoes e deixar a
+outra toda em branco, se so usar um dos estilos.
+
+As duas secoes tem as mesmas variaveis, valor em `#rrggbb`:
+
+| Variavel CSS | Afeta |
+|---|---|
+| `--background` | Fundo atras do desenho inteiro |
+| `--primaryColor` / `--primaryBorderColor` | Preenchimento/borda de qualquer no comum (retangulo, losango, circulo, cilindro etc. juntos) |
+| `--primaryTextColor` | Texto dentro dos nos |
+| `--lineColor` | Linhas/setas que ligam os nos |
+| `--edgeLabelBackground` | Fundo atras do texto em cima de uma seta (ex.: "Sim"/"Nao") |
+| `--edgeLabelTextColor` | Cor do proprio texto em cima de uma seta |
+| `--clusterBkg` / `--clusterBorder` | Fundo/borda de um `subgraph` ("blocos externos") — afeta TODOS os subgraph igual, nao da pra distinguir aninhamento (ver limitacao abaixo) |
+| `--rectFill` / `--rectStroke`, `--circleFill` / `--circleStroke`, `--polygonFill` / `--polygonStroke`, `--pathFill` / `--pathStroke` | Cor so de uma FORMA especifica, por cima das 2 de cima — ver tabela de formas abaixo |
+
+Aplicado como CSS com `!important` sobre o SVG ja desenhado
+(`buildMermaidColorCss` em `script.js`), nao pelo `themeVariables` do
+`mermaid.initialize()` — testado na pratica: nos temas prontos
+("default"/"dark") o Mermaid so respeita alguns overrides de
+`themeVariables` (ex.: `lineColor`), outros (ex.: `primaryColor`) sao
+recalculados por dentro e o valor passado e ignorado; so o tema "base"
+respeita todos, mas aí perde o visual pronto do "default"/"dark" em tudo
+que o usuario NAO personalizou. CSS por cima evita esse problema nos dois
+temas.
+
+**Cor por forma do no** — cada forma do Mermaid vira uma tag SVG diferente,
+e so da pra isolar cor por tag, nao por forma exata:
+
+| Forma no `.md` | Tag SVG | Variavel CSS |
+|---|---|---|
+| `[(Banco de dados)]` — cilindro | `<path>` | `--path*` |
+| `((Circulo))` | `<circle>` | `--circle*` |
+| `[Retangulo]`, `(Estadio)`, `([Estadio arredondado])` | `<rect>` | `--rect*` — os 3 saem sempre com a mesma cor entre si |
+| `{Decisao}`, `{{Hexagono}}`, `[[Sub-rotina]]`, `>Assincrono]` | `<polygon>` | `--polygon*` — os 4 saem sempre com a mesma cor entre si |
+
+**Limitacao conhecida: subgrafo aninhado** (`subgraph` dentro de outro
+`subgraph`) — testado e confirmado que o MDviu nao consegue destacar o de
+dentro do de fora sozinho: o Mermaid da a MESMA classe CSS pra qualquer
+nivel de aninhamento, e no SVG gerado os subgraph nao ficam aninhados na
+arvore DOM (ficam lado a lado, so posicionados por coordenada pra parecer
+visualmente um dentro do outro) — um seletor CSS nao tem como distinguir
+"o de dentro" do "o de fora". Pra isso, o jeito e o PROPRIO autor do
+fluxograma escrever, no bloco mermaid, linhas `style <id> fill:#...,`
+`stroke:#...` pra cada subgraph (ex.: `style Docker fill:#c8e6c9`) — ai
+sim cada um sai com a cor que o texto pedir, independente do MDviu.
 
 ## Destaque de sintaxe em blocos de codigo
 
@@ -434,7 +546,7 @@ decide isso pela extensao do arquivo, nao importa como foi aberto:
 | `.php` | PHP |
 | `.asp` | ASP classico (`vbscript-html`) |
 | `.json` | JSON |
-| `.xml`, `.dproj`, `.groupproj`, `.config`, `.manifest`, `.svg`, `.xsd`, `.xsl` | XML (`xml`) |
+| `.xml`, `.dproj`, `.groupproj`, `.config`, `.manifest`, `.xsd`, `.xsl` | XML (`xml`) |
 | `.yml`, `.yaml` | YAML |
 | `.ini`, `.toml` | INI/TOML (`ini`) |
 | `.sql` | SQL |
@@ -451,10 +563,11 @@ decide isso pela extensao do arquivo, nao importa como foi aberto:
 | `.diff`, `.patch` | Diff |
 | `.txt`, `.log`, `.csv` | Sem cor (`plaintext`) — abre como texto puro com "Copiar", em vez de virar Markdown |
 
-`.svg` aberto direto mostra o codigo XML; dentro de um `.md`
-(`![](figura.svg)`) continua aparecendo como imagem. Arquivo muito grande
-(ex.: `.log` de dezenas de MB) deixa a abertura lenta: o texto inteiro vai
-pro WebView2 e o highlight colore tudo de uma vez.
+`.svg` NAO esta nessa tabela: e extensao de imagem (ver [Imagens](#imagens)),
+abre como imagem sempre, seja por link, "Abrir..." ou arrastar — o check de
+imagem em `RenderCurrentFile` roda antes do highlight de codigo-fonte. Arquivo
+muito grande (ex.: `.log` de dezenas de MB) deixa a abertura lenta: o texto
+inteiro vai pro WebView2 e o highlight colore tudo de uma vez.
 
 Extensao fora dessa lista (inclusive `.md`) continua sendo tratada como
 Markdown, igual sempre foi.
@@ -630,6 +743,13 @@ Histórico util pra nao redescobrir os mesmos problemas:
     (`DWMWA_CLOAK` em `CreateWnd`) e so e revelada depois de desenhada
     (`DoShow` posta `WMRevealWindow`). Verificado gravando a abertura com
     Claro e Escuro como padrao, Windows em tema escuro.
+14. **Mermaid com erro de sintaxe deixava um SVG de erro solto na pagina**
+    — `mermaid.render()` chamado direto num fluxograma invalido, alem de
+    rejeitar a Promise, injeta sozinho um SVG de erro ("bomba") em
+    `document.body`, fora do bloco de codigo onde o erro aconteceu. Corrigido
+    validando com `mermaid.parse()` antes de chamar `render()` — rejeita do
+    mesmo jeito, mas sem esse efeito colateral (ver
+    [Fluxograma mermaid](#fluxograma-mermaid)).
 
 ## Como compilar
 

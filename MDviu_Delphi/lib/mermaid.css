@@ -1,0 +1,92 @@
+/* Cores personalizadas do fluxograma Mermaid (ver secao "Fluxograma mermaid"
+   em MDviu.md). Ligar/desligar fica no MDviu.ini, secao [Mermaid]
+   (Enabled/CustomColors) — aqui so entram as cores em si.
+
+   IMPORTANTE: as variaveis abaixo (--primaryColor, --lineColor etc.) sao
+   NOMES CUSTOMIZADOS deste programa, nao variaveis que o proprio Mermaid le.
+   O Mermaid nem sabe que este arquivo existe — quem le essas variaveis e
+   traduz pras regras CSS de verdade (contra o SVG que o Mermaid desenha) e
+   o lib\script.js (ver buildMermaidColorCss). Os nomes foram escolhidos
+   iguais aos das "theme variables" do proprio Mermaid, em ingles, so pra
+   ficar familiar — nao sao um hook nativo dele.
+
+   Duas secoes, light/dark, escolhidas sozinhas conforme o estilo ativo no
+   momento (combo "Estilo") — nao precisa trocar nada aqui ao mudar de
+   estilo nem reabrir o arquivo. Pode preencher so uma secao e deixar a
+   outra toda em branco, se so usar um dos dois. Variavel em branco ou
+   ausente = usa a cor padrao do Mermaid (nao forca nada).
+
+   Cores do TEMA, valor em #rrggbb — afetam qualquer no comum (retangulo,
+   losango, circulo, cilindro etc. juntos); pra uma forma especifica, ver as
+   variaveis de forma logo abaixo, em cada secao:
+     --background, --primaryColor, --primaryBorderColor, --primaryTextColor,
+     --lineColor, --edgeLabelBackground, --edgeLabelTextColor, --clusterBkg,
+     --clusterBorder
+
+   Cor por FORMA do no — sobrepoe as cores do tema acima, so pra essa forma.
+   So cilindro (bloco de banco de dados, "[(texto)]") e circulo ("((texto))")
+   saem isolados de verdade; retangulo tambem cobre estadio/estadio
+   arredondado, e poligono tambem cobre hexagono/sub-rotina/assincrono (ver
+   MDviu.md):
+     --rectFill, --rectStroke, --circleFill, --circleStroke,
+     --polygonFill, --polygonStroke, --pathFill, --pathStroke */
+
+[data-mdviu-theme="light"] {
+    /*Fundo geral*/
+    --background: ;
+    /*Textos nos blocos*/
+    --primaryTextColor: #000000;
+    /*Linhas, Setas*/
+    --lineColor: #000000;
+    /*Labels sobre setas*/
+    --edgeLabelBackground: #f7f7f7;
+    --edgeLabelTextColor: #0000c0;
+    /*Blocos Externos (subgraph)*/
+    --clusterBkg: ;
+    --clusterBorder: #000000;
+    /*Default para blocos*/
+    --primaryColor: #f7f7f7;
+    --primaryBorderColor: #404040;
+    /*Retângulos, Estádios, Arredondados*/
+    --rectFill: #e7e7e7;
+    --rectStroke: ;
+    /*Círculos*/
+    --circleFill: #fff0f0;
+    --circleStroke: ;
+    /*Losangos, Hexágonos, Subrotinas*/
+    --polygonFill: #fffff0;
+    --polygonStroke: ;
+    /*Cilindros*/
+    --pathFill: #f0fff0;
+    --pathStroke: ;
+}
+
+[data-mdviu-theme="dark"] {
+    /*Fundo geral*/
+    --background: ;
+    /*Textos nos blocos*/
+    --primaryTextColor: #ffffff;
+    /*Linhas, Setas*/
+    --lineColor: #ffffff;
+    /*Labels sobre setas*/
+    --edgeLabelBackground: #272727;
+    --edgeLabelTextColor: #c0c0ff;
+    /*Blocos Externos (subgraph)*/
+    --clusterBkg: #202030;
+    --clusterBorder: #f0f0f0;
+    /*Default para blocos*/
+    --primaryColor: #303030;
+    --primaryBorderColor: #e0e0e0;
+    /*Retângulos, Estádios, Arredondados*/
+    --rectFill: #404040;
+    --rectStroke: ;
+    /*Círculos*/
+    --circleFill: #300000;
+    --circleStroke: ;
+    /*Losangos, Hexágonos, Subrotinas*/
+    --polygonFill: #303000;
+    --polygonStroke: ;
+    /*Cilindros*/
+    --pathFill: #003000;
+    --pathStroke: ;
+}
