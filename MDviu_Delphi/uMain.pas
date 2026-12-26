@@ -82,11 +82,13 @@ type
     FPdfPath: string;          // PDF sendo gerado pelo "Salvar PDF" (pra mensagem de conclusao)
     FWindowRevealed: Boolean;  // janela ja revelada (ver CreateWnd) — se o VCL recriar a janela depois, nao encobre de novo
     FEditorPreferido: string; // MDviu.ini [Geral] EditorPreferido — caminho completo, vazio = usa o padrao do Windows
-    FHighlightSintaxe: Boolean; // MDviu.ini [Geral] HighlightSintaxe — default True, ver BuildShellAndNavigate
+    FDestaqueSintaxe: Boolean; // MDviu.ini [Geral] DestaqueSintaxe — default True, ver BuildShellAndNavigate
     FEstiloPadrao: string;    // MDviu.ini [Geral] EstiloPadrao — nome como aparece na combo, ver PopulateStyles
-    FMermaidAtivo: Boolean;   // MDviu.ini [Mermaid] Enabled — default True, ver BuildShellAndNavigate/RenderCurrentFile
-    FMermaidCoresAtivo: Boolean; // MDviu.ini [Mermaid] CustomColors — default True, ver BuildMermaidColorConfigJson
+    FMermaidAtivo: Boolean;   // MDviu.ini [Mermaid] Ativo — default True, ver BuildShellAndNavigate/RenderCurrentFile
+    FMermaidCoresAtivo: Boolean; // MDviu.ini [Mermaid] CoresPersonalizadas — default True, ver lib\mermaid.css
+    FMermaidRespeitaEstilo: Boolean; // MDviu.ini [Mermaid] RespeitarEstiloDoDiagrama — ver comentario abaixo
     FMermaidLoaded: Boolean;  // lib\mermaid.min.js ja injetado nesta janela (uma vez so, sob demanda)
+    FExtensoesAbrirExterno: string; // MDviu.ini [Geral] AbrirExterno — lista separada por virgula, ver TryOpenExternally
     FStyleFileNames: TStringList; // nome de arquivo de cada item da combo, na mesma ordem/indice —
                                    // a combo mostra o nome sem "_DEF" (so estetica), o arquivo no disco mantem o sufixo
 
@@ -101,6 +103,7 @@ type
     procedure OpenInExternalEditor(const AFilePath: string);
     procedure OpenRelatedMdFile(const AHref: string);
     procedure OpenFile(const APath: string);
+    function TryOpenExternally(const APath: string): Boolean;
     procedure ApplyPageColors;
     function DroppedFilePath(Args: TWebMessageReceivedEventArgs): string;
     procedure WMRevealWindow(var Msg: TMessage); message WM_APP + 1;
@@ -120,7 +123,7 @@ implementation
 // SObre
 procedure TFormMain.PanelTopClick(Sender: TObject);
 begin
-  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.1'#13'15/12/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13'(com IA)'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
+  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.2'#13'26/12/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13'(com IA)'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
 end;
 
 // Converte uma string Pascal num literal de string JS/JSON corretamente escapado
@@ -311,10 +314,10 @@ begin
     // Editor preferido pro botao "Editar"/Ctrl+E, ver OpenInExternalEditor.
     FEditorPreferido := ReadString('Geral', 'EditorPreferido', '');
 
-    // Highlight de sintaxe em blocos de codigo — default True, igual a
+    // Destaque de sintaxe em blocos de codigo — default True, igual a
     // constante ENABLE_SYNTAX_HIGHLIGHT em lib\script.js (ver BuildShellAndNavigate,
     // que so mexe no JS embutido se isto vier False).
-    FHighlightSintaxe := ReadBool('Geral', 'HighlightSintaxe', True);
+    FDestaqueSintaxe := ReadBool('Geral', 'DestaqueSintaxe', True);
 
     // Estilo padrao ao abrir (nome como aparece na combo "Estilo") — ver
     // PopulateStyles pra ordem de prioridade (INI, depois sufixo "_DEF",
@@ -325,14 +328,38 @@ begin
     // codigo — default True. Desligar se achar pesado (lib\mermaid.min.js,
     // ~3 MB, so carrega quando o arquivo tem um bloco desses — ver
     // RenderCurrentFile e BuildShellAndNavigate).
-    FMermaidAtivo := ReadBool('Mermaid', 'Enabled', True);
+    FMermaidAtivo := ReadBool('Mermaid', 'Ativo', True);
 
-    // Cores personalizadas do fluxograma (secao [Mermaid] do INI, ver
-    // BuildMermaidColorConfigJson) — default True, mas so faz efeito nas
-    // chaves de cor que estiverem preenchidas (todas vazias por padrao).
-    // Com False, ignora essa secao inteira e usa sempre a cor padrao do
-    // Mermaid, sem precisar comentar/apagar as chaves de cor.
-    FMermaidCoresAtivo := ReadBool('Mermaid', 'CustomColors', True);
+    // Cores personalizadas do fluxograma (lib\mermaid.css) — default True,
+    // mas so faz efeito nas variaveis que estiverem preenchidas (ver aquele
+    // arquivo). Com False, ignora o arquivo inteiro e usa sempre a cor
+    // padrao do Mermaid, sem precisar apagar nada nele.
+    FMermaidCoresAtivo := ReadBool('Mermaid', 'CoresPersonalizadas', True);
+
+    // Com a cor personalizada acima ligada, decide quem vence quando o
+    // PROPRIO fluxograma (seu ou de terceiros) ja trouxer uma cor explicita
+    // num bloco — "style X fill:...", "classDef"/":::" ou "linkStyle".
+    // True (default): a cor explicita do diagrama vence a nossa (ex.: um
+    // subgraph marcado com "style" pra se destacar dos demais). False: nossa
+    // cor sempre vence, igual ao comportamento antigo.
+    // RISCO: isso depende de como o Mermaid aplica essas cores no SVG hoje
+    // (ver buildMermaidColorCss em lib\script.js) — um detalhe interno, nao
+    // documentado, que pode mudar numa atualizacao futura do mermaid.min.js.
+    // Se um dia o destaque do diagrama parar de ser respeitado (ou, pior,
+    // passar a sumir sem motivo), e so desligar esta chave: volta pro
+    // comportamento antigo (nossa cor sempre `!important`), ate eu investigar.
+    FMermaidRespeitaEstilo := ReadBool('Mermaid', 'RespeitarEstiloDoDiagrama', True);
+
+    // Extensoes (com ponto, separadas por virgula) que abrem no programa
+    // padrao do Windows em vez de tentar mostrar dentro do MDviu — ver
+    // TryOpenExternally. Lista pensada pra documento que o WebView2 aqui
+    // nunca vai conseguir renderizar (PDF, Office, ODF); adicionar uma nova
+    // aqui, se precisar, sem recompilar. NUNCA inclua extensao executavel/
+    // script (.exe/.bat/.ps1 etc.) — ver o aviso de seguranca em
+    // TryOpenExternally; mesmo que inclua, a funcao ignora essas por conta
+    // propria.
+    FExtensoesAbrirExterno := ReadString('Geral', 'AbrirExterno',
+      '.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp');
 
     // Tamanho da janela — ausente do INI (0) mantem o tamanho do .dfm.
     // Posicao sempre centralizada (Position = poScreenCenter no .dfm), nunca
@@ -363,7 +390,11 @@ begin
     Free;
   end;
 
-  if ParamCount >= 1 then
+  // Documento de MDviu.ini [Geral] AbrirExterno (PDF, Office...) associado ao
+  // MDviu por engano, ou passado na linha de comando/por LaunchNewMDviuWindow
+  // ("Nova janela" num link pra um desses): abre externo (ver
+  // TryOpenExternally) e a janela fica sem arquivo, em vez de tentar mostrar.
+  if (ParamCount >= 1) and not TryOpenExternally(ParamStr(1)) then
     FCurrentMDPath := ParamStr(1)
   else
     FCurrentMDPath := '';
@@ -560,13 +591,13 @@ begin
     '<\/script', [rfReplaceAll, rfIgnoreCase]);
   ScriptJs := StringReplace(ReadWebFile('lib\script.js'), '</script', '<\/script',
     [rfReplaceAll, rfIgnoreCase]);
-  // MDviu.ini [Geral] HighlightSintaxe=0 desliga o highlight sem recompilar —
+  // MDviu.ini [Geral] DestaqueSintaxe=0 desliga o destaque sem recompilar —
   // so mexe no JS embutido se vier False; default (True) deixa a constante
   // ENABLE_SYNTAX_HIGHLIGHT do script.js como esta.
-  if not FHighlightSintaxe then
+  if not FDestaqueSintaxe then
     ScriptJs := StringReplace(ScriptJs, 'const ENABLE_SYNTAX_HIGHLIGHT = true;',
       'const ENABLE_SYNTAX_HIGHLIGHT = false;', []);
-  // Mesma ideia, pra MDviu.ini [Geral] Mermaid=0 — bloco ```mermaid continua
+  // Mesma ideia, pra MDviu.ini [Mermaid] Ativo=0 — bloco ```mermaid continua
   // mostrado como codigo (lib\mermaid.min.js nem chega a ser lido do disco,
   // ver RenderCurrentFile).
   if not FMermaidAtivo then
@@ -714,6 +745,15 @@ begin
       // arquivo dentro de um .md ja aberto (os dois caem aqui).
       Lang := LanguageForExtension(LowerCase(ExtractFileExt(FCurrentMDPath)));
 
+      // "Dockerfile" nao tem extensao (ExtractFileExt devolve ''), entao
+      // LanguageForExtension nunca acha nada pra ele por ali — sem este
+      // check, caia no fallback de Markdown (mais abaixo), e uma linha
+      // "# comentario" (comum em Dockerfile) virava titulo <h1> por acidente
+      // (# tambem e cabecalho no Markdown). A gramatica "dockerfile" ja
+      // existe no highlight.js embutido (lib\highlight.min.js).
+      if (Lang = '') and SameText(FileName, 'Dockerfile') then
+        Lang := 'dockerfile';
+
       if Lang <> '' then
         EdgeBrowser1.ExecuteScript('renderSource(' + JsStringLiteral(MdText) + ', ' +
           JsStringLiteral(FileName) + ', ' + JsStringLiteral(FCurrentMDPath) + ', ' +
@@ -732,12 +772,16 @@ begin
           // data-mdviu-theme — ver injectMermaidColorsCss em lib\script.js) —
           // so uma vez, junto com a biblioteca; o arquivo nao muda em tempo
           // de execucao, entao nao precisa reler a cada arquivo aberto depois.
+          // O 2o argumento (RespeitarEstiloDoDiagrama) decide se um "style"/
+          // "classDef"/"linkStyle" explicito do proprio diagrama vence a
+          // nossa cor — ver comentario da chave, acima.
           if FMermaidCoresAtivo then
           begin
             MermaidCss := ReadWebFile('lib\mermaid.css');
             if MermaidCss <> '' then
               EdgeBrowser1.ExecuteScript('injectMermaidColorsCss(' +
-                JsStringLiteral(MermaidCss) + ');');
+                JsStringLiteral(MermaidCss) + ', ' +
+                IfThen(FMermaidRespeitaEstilo, 'true', 'false') + ');');
           end;
           FMermaidLoaded := True;
         end;
@@ -797,8 +841,11 @@ begin
     RenderCurrentFile;
 end;
 
-// Link externo (http/https, marcado com target=_blank pelo script.js) — sempre
-// abre no navegador padrao do Windows, nunca dentro do MDviu.
+// Link externo (http/https) — sempre abre no navegador padrao do Windows,
+// nunca dentro do MDviu. Disparado tanto por um <a target=_blank> (link do
+// Markdown, marcado assim pelo script.js) quanto por window.open() chamado
+// na mao (clique num link "externo" de dentro de um fluxograma Mermaid, ver
+// listener de "click" em lib\script.js) — os dois caem aqui igual.
 procedure TFormMain.EdgeBrowser1NewWindowRequested(Sender: TCustomEdgeBrowser;
   Args: TNewWindowRequestedEventArgs);
 var
@@ -881,10 +928,62 @@ begin
   end;
 end;
 
+// Documento (link direto num .md, "Abrir...", arrastar-e-soltar, ou
+// associacao de arquivo/linha de comando) de um tipo que o WebView2 aqui
+// NUNCA vai conseguir mostrar (so usa NavigateToString com o HTML proprio,
+// nunca navega pro arquivo de verdade) — PDF, Office, ODF etc., configuravel
+// em MDviu.ini [Geral] AbrirExterno (lista de extensoes separada por
+// virgula, com o ponto, ex.: ".pdf,.docx,.xlsx"). Sem este tratamento,
+// cairia no fallback de extensao desconhecida (ler como texto e renderizar
+// como Markdown), virando tela de lixo (bytes binarios "decodificados").
+// Em vez disso, abre no programa padrao do Windows pra aquela extensao,
+// seja ele qual for, e NAO mexe no documento atual do MDviu — chamar sempre
+// ANTES de tocar em FCurrentMDPath/FHistory, pra essa janela continuar
+// mostrando o que ja estava aberto. Devolve True se tratou (lista bateu);
+// False pra qualquer extensao fora dela, pra quem chamou seguir o fluxo
+// normal.
+//
+// RISCO DE SEGURANCA — NUNCA colocar extensao executavel/script nessa lista
+// (.exe/.com/.bat/.cmd/.ps1/.vbs/.vbe/.js/.wsf/.scr/.msi/.lnk/.hta/.reg
+// etc.): ShellExecute com o verbo "open" RODA esses arquivos, nao so abre
+// pra visualizar — um link assim num .md de terceiros viraria execucao de
+// codigo so de clicar. Por isso, mesmo que o usuario coloque uma dessas no
+// INI (por engano ou maldade de quem mexeu no arquivo), a lista fixa
+// BlocklistPerigosa abaixo ignora essas extensoes de qualquer jeito.
+function TFormMain.TryOpenExternally(const APath: string): Boolean;
+const
+  BlocklistPerigosa: array[0..15] of string = (
+    '.exe', '.com', '.bat', '.cmd', '.ps1', '.vbs', '.vbe', '.js', '.jse',
+    '.wsf', '.wsh', '.scr', '.msi', '.lnk', '.hta', '.reg');
+var
+  Ext, Item: string;
+  Lista: TArray<string>;
+  I: Integer;
+begin
+  Result := False;
+  Ext := LowerCase(ExtractFileExt(APath));
+  if (Ext = '') or (FExtensoesAbrirExterno = '') then
+    Exit;
+
+  for I := Low(BlocklistPerigosa) to High(BlocklistPerigosa) do
+    if BlocklistPerigosa[I] = Ext then
+      Exit;
+
+  Lista := FExtensoesAbrirExterno.Split([',']);
+  for Item in Lista do
+    if SameText(Trim(Item), Ext) then
+    begin
+      ShellExecute(0, 'open', PChar(APath), nil, nil, SW_SHOWNORMAL);
+      Exit(True);
+    end;
+end;
+
 // Abre um arquivo na janela atual, empilhando o anterior pro "Voltar" — usado
 // pelo botao "Abrir..." e pelo arrastar-e-soltar.
 procedure TFormMain.OpenFile(const APath: string);
 begin
+  if TryOpenExternally(APath) then
+    Exit;
   if FCurrentMDPath <> '' then
     FHistory.Add(FCurrentMDPath);
   FCurrentMDPath := APath;
@@ -918,6 +1017,13 @@ begin
     ShowMessage('Arquivo nao encontrado: ' + TargetPath);
     Exit;
   end;
+
+  // Documento de MDviu.ini [Geral] AbrirExterno (PDF, Office...) sempre abre
+  // externo, mesmo com "Nova janela" marcada — nao faz sentido abrir outro
+  // processo do MDviu so pra ele tambem nao conseguir mostrar (ver
+  // TryOpenExternally).
+  if TryOpenExternally(TargetPath) then
+    Exit;
 
   if ChkNewWindow.Checked then
   begin

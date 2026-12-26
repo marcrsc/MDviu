@@ -60,7 +60,7 @@ Todos estes arquivos moram ao lado de `MDviu.exe` e sao obrigatorios:
 | `lib\highlight-light.min.css` / `lib\highlight-dark.min.css` | Tema de cor do highlight.js, claro e escuro — NAO aparecem na combo "Estilo" por estarem em `lib\`, nao em `styles\` |
 | `lib\index.css` | Visual fixo do indice automatico (ver [Indice automatico](#indice-automatico)) — mesmo motivo, fica em `lib\`, nao em `styles\` |
 | `lib\mermaid.min.js` | Desenha fluxograma Mermaid (ver [Fluxograma mermaid](#fluxograma-mermaid)) — so e lido do disco se o MDviu.ini tiver Mermaid ligado E o arquivo aberto tiver um bloco desses; sem ele (ou com Mermaid desligado), o bloco so continua aparecendo como codigo, sem travar nem avisar erro |
-| `lib\mermaid.css` | Cores personalizadas do fluxograma Mermaid (ver [Cores personalizadas](#cores-personalizadas)) — mesma condicao do `mermaid.min.js` acima pra ser lido; sem ele (ou com `CustomColors=0`), o fluxograma sai com a cor padrao do Mermaid |
+| `lib\mermaid.css` | Cores personalizadas do fluxograma Mermaid (ver [Cores personalizadas](#cores-personalizadas)) — mesma condicao do `mermaid.min.js` acima pra ser lido; sem ele (ou com `CoresPersonalizadas=0`), o fluxograma sai com a cor padrao do Mermaid |
 | `styles\*.css` | Um arquivo por estilo disponivel na combo "Estilo" |
 
 **Opcional** (nao obrigatorio — sem ele, o programa usa os valores padrao):
@@ -82,10 +82,12 @@ comportamento padrao normalmente.
 |---|---|---|---|
 | `Geral` | `EditorPreferido` | (vazio) | Caminho completo do editor de texto do botao "Editar"/Ctrl+E — ver [Abrir no editor externo](#abrir-no-editor-externo) |
 | `Geral` | `EstiloPadrao` | (vazio) | Nome do estilo padrao ao abrir, como aparece na combo "Estilo" — ver [Estilos css editaveis](#estilos-css-editaveis) pra ordem de prioridade |
-| `Geral` | `HighlightSintaxe` | `1` | Liga (`1`) ou desliga (`0`) o highlight de sintaxe em blocos de codigo, sem precisar recompilar (ver [Destaque de sintaxe em blocos de codigo](#destaque-de-sintaxe-em-blocos-de-codigo)) |
+| `Geral` | `DestaqueSintaxe` | `1` | Liga (`1`) ou desliga (`0`) o destaque de sintaxe em blocos de codigo, sem precisar recompilar (ver [Destaque de sintaxe em blocos de codigo](#destaque-de-sintaxe-em-blocos-de-codigo)) |
 | `Geral` | `Largura` / `Altura` | (vazio) | Tamanho da janela ao abrir, em pixels — vazio ou `0` mantem o tamanho definido no programa. Posicao sempre centralizada na tela (`poScreenCenter`), nao e configuravel |
-| `Mermaid` | `Enabled` | `1` | Liga/desliga a renderizacao de fluxograma Mermaid — ver [Fluxograma mermaid](#fluxograma-mermaid) |
-| `Mermaid` | `CustomColors` | `1` | Liga as cores de `lib\mermaid.css` (todas opcionais, nenhuma preenchida por padrao) — ver [Cores personalizadas](#cores-personalizadas) |
+| `Geral` | `AbrirExterno` | `.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp` | Extensoes (lista separada por virgula) que abrem no programa padrao do Windows em vez de dentro do MDviu — ver [Como funcionam os links](#como-funcionam-os-links). Nunca inclua extensao executavel/script |
+| `Mermaid` | `Ativo` | `1` | Liga/desliga a renderizacao de fluxograma Mermaid — ver [Fluxograma mermaid](#fluxograma-mermaid) |
+| `Mermaid` | `CoresPersonalizadas` | `1` | Liga as cores de `lib\mermaid.css` (todas opcionais, nenhuma preenchida por padrao) — ver [Cores personalizadas](#cores-personalizadas) |
+| `Mermaid` | `RespeitarEstiloDoDiagrama` | `1` | Uma cor explicita escrita no proprio bloco `` ```mermaid `` (`style`/`classDef`/`linkStyle`) vence a nossa — ver [Cores personalizadas](#cores-personalizadas) |
 | `Caixas` | `Janela` / `Html` / `Quebra` | `0` | Estado inicial das 3 caixinhas da barra de ferramentas (`1` = marcada) — ver [Barra de ferramentas e atalhos](#barra-de-ferramentas-e-atalhos). `Html` so afeta o arquivo aberto ao iniciar: continua resetando sozinha a cada arquivo diferente, por seguranca |
 
 ## Bibliotecas de terceiros
@@ -218,9 +220,27 @@ de tarefas do Windows.
   `window.chrome.webview.postMessage`. O Delphi resolve o caminho relativo
   a pasta do arquivo atual e abre — na mesma janela (empilhando o arquivo
   atual pro botao "Voltar") ou numa janela nova do MDviu, conforme a caixa
-  "Janela". Nao faz distincao de extensao: um link pra um arquivo de
+  "Janela". Quase nao faz distincao de extensao: um link pra um arquivo de
   codigo-fonte (`.pas`, `.py` etc.) abre com highlight em vez de Markdown —
-  ver [Abrir codigo fonte direto](#abrir-codigo-fonte-direto).
+  ver [Abrir codigo fonte direto](#abrir-codigo-fonte-direto). Excecao:
+  extensao de `MDviu.ini [Geral] AbrirExterno` (ver bullet seguinte).
+- **Link para um documento de `AbrirExterno`** (`MDviu.ini [Geral]`, padrao
+  `.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp`): o WebView2 aqui nunca navega pra
+  esses arquivos de verdade (so usa `NavigateToString` com o HTML proprio do
+  MDviu), entao nao tem como mostrar — sem tratamento especial, cairia no
+  fallback de extensao desconhecida (ler como texto e renderizar como
+  Markdown, virando tela de lixo com os bytes binarios). Em vez disso,
+  `TryOpenExternally` (`uMain.pas`) abre no programa padrao do Windows pra
+  aquela extensao, seja ele qual for (Edge, Acrobat, Word, Excel...) —
+  `ShellExecute`, igual ao link externo abaixo — e nao mexe no documento que
+  ja estava aberto no MDviu (ignora inclusive a caixa "Nova janela": nao faz
+  sentido abrir outro processo do MDviu so pra ele tambem nao conseguir
+  mostrar). Mesmo tratamento no botao "Abrir...", arrastar-e-soltar, e abrir
+  por associacao de arquivo/linha de comando. **Nunca** coloque extensao
+  executavel/script nessa lista (`.exe`/`.bat`/`.ps1`/`.vbs` etc.) —
+  `ShellExecute` com "open" RODA esses arquivos, nao so mostra; mesmo que
+  alguem coloque, `TryOpenExternally` ignora por conta propria (lista fixa
+  no codigo), mas o certo e nem colocar.
 - **Link combinando arquivo + ancora** (`[texto](outro.md#secao)`): o
   Delphi separa a ancora do caminho ANTES de resolver/abrir o arquivo
   (`ExtractAnchor` em `uMain.pas`) — sem isso, tentaria abrir um arquivo
@@ -379,7 +399,7 @@ Qualquer tipo de diagrama do Mermaid funciona (flowchart, sequenceDiagram,
 classDiagram, pie, journey, mindmap, gitGraph etc.) — o MDviu so olha se o
 bloco esta marcado como `mermaid`, quem decide o tipo e o proprio texto.
 
-- **Liga/desliga**: `MDviu.ini [Mermaid] Enabled` (`1` = padrao). Desligado,
+- **Liga/desliga**: `MDviu.ini [Mermaid] Ativo` (`1` = padrao). Desligado,
   ou se o fluxograma tiver erro de sintaxe, o bloco so continua aparecendo
   como codigo — nunca quebra a pagina.
 - **Carregamento sob demanda**: `lib\mermaid.min.js` (~3 MB) NAO fica
@@ -399,13 +419,39 @@ bloco esta marcado como `mermaid`, quem decide o tipo e o proprio texto.
   `mermaidFallbackHtml`) fica como esta.
 - **Tema claro/escuro**: segue o `--mdviu-theme` do CSS ativo, igual ao
   highlight de codigo (ver [proxima secao](#destaque-de-sintaxe-em-blocos-de-codigo)).
+- **Link num no do fluxograma**: sintaxe padrao do proprio Mermaid, `click
+  <id> "destino" "dica" [_blank]` — funciona tanto pra outro `.md` local
+  (caminho relativo, ex.: `click A "outro.md"`, resolvido igual a um link
+  comum do Markdown) quanto pra URL externa (`click A "https://..."`, abre
+  no navegador padrao do Windows, nunca dentro do MDviu). O `<a>` que o
+  Mermaid desenha no SVG usa `xlink:href`, nao `href`, e nao carrega a
+  classe que o link do Markdown tem — o listener de clique em `script.js`
+  trata os dois casos (ver comentario la). O preview nativo da URL no canto
+  inferior esquerdo (passar o mouse sem clicar) so aparece pro destino
+  externo — o relativo nao tem como resolver pra uma URL absoluta nessa
+  pagina (carregada por `NavigateToString`, sem endereco de verdade), entao
+  o navegador nao tem o que mostrar; nao e um defeito, e esperado.
+- **"Dica" do `click`** (2o parametro, ex.: `click A "..." "Esta e a dica"`):
+  o proprio Mermaid cria e posiciona a caixinha (`div.mermaidTooltip`) no
+  mouseover — so que gera o CSS dela preso ao id do diagrama, enquanto a
+  `<div>` fica solta no `<body>`, fora desse escopo (a regra nunca bate).
+  Por isso `lib\script.js` injeta uma regra fixa pra `.mermaidTooltip`
+  (mesmas cores que o Mermaid usaria), sem essa dependencia de escopo.
+- **3o parametro do `click` (`_blank`/`_self`/etc.)**: testado e confirmado
+  que a versao atual de `lib\mermaid.min.js` NAO implementa isso — nao gera
+  atributo `target` no `<a>` nem faz nenhuma acao propria por tras do clique,
+  em nenhum dos valores. Quem decide e sempre o MDviu (ver bullet acima:
+  externo = nova janela, interno = Delphi), direto no `preventDefault()` do
+  listener de clique — o 3o parametro e ignorado, sem conflito, mas tambem
+  sem efeito; nao da pra um fluxograma pedir "abrir na mesma janela" e ser
+  atendido.
 
 ### Cores personalizadas
 
-`MDviu.ini [Mermaid] CustomColors` (`1` = padrao) liga as cores de
+`MDviu.ini [Mermaid] CoresPersonalizadas` (`1` = padrao) liga as cores de
 `lib\mermaid.css`, se alguma variavel estiver preenchida — todas vazias por
-padrao (cor normal do Mermaid). Com `CustomColors=0`, o arquivo inteiro e
-ignorado, sem precisar apagar/comentar cada variavel.
+padrao (cor normal do Mermaid). Com `CoresPersonalizadas=0`, o arquivo inteiro
+e ignorado, sem precisar apagar/comentar cada variavel.
 
 As cores em si NAO ficam no `MDviu.ini` — ficam em `lib\mermaid.css`,
 coerente com o resto do programa (estilo e sempre CSS, em `styles\*.css`;
@@ -437,6 +483,7 @@ As duas secoes tem as mesmas variaveis, valor em `#rrggbb`:
 | `--edgeLabelBackground` | Fundo atras do texto em cima de uma seta (ex.: "Sim"/"Nao") |
 | `--edgeLabelTextColor` | Cor do proprio texto em cima de uma seta |
 | `--clusterBkg` / `--clusterBorder` | Fundo/borda de um `subgraph` ("blocos externos") — afeta TODOS os subgraph igual, nao da pra distinguir aninhamento (ver limitacao abaixo) |
+| `--clusterTextColor` | Cor do titulo de um `subgraph` (negrito: usar `<b>texto</b>` no proprio titulo — `**texto**` do Markdown nao funciona aqui, o Mermaid nao passa pelo `markdown-it`) |
 | `--rectFill` / `--rectStroke`, `--circleFill` / `--circleStroke`, `--polygonFill` / `--polygonStroke`, `--pathFill` / `--pathStroke` | Cor so de uma FORMA especifica, por cima das 2 de cima — ver tabela de formas abaixo |
 
 Aplicado como CSS com `!important` sobre o SVG ja desenhado
@@ -449,6 +496,23 @@ respeita todos, mas aí perde o visual pronto do "default"/"dark" em tudo
 que o usuario NAO personalizou. CSS por cima evita esse problema nos dois
 temas.
 
+**`MDviu.ini [Mermaid] RespeitarEstiloDoDiagrama`** (`1` = padrao): com as
+cores personalizadas acima ligadas, decide quem vence quando o PROPRIO
+bloco `` ```mermaid `` (seu ou de terceiros) ja traz uma cor explicita —
+`style <id> fill:...`, `classDef`/`:::` ou `linkStyle`. Com `1`, a cor do
+diagrama vence a nossa (ex.: destacar so um `subgraph` dos demais, como no
+exemplo da limitacao abaixo); com `0`, nossa cor sempre vence, igual era
+antes dessa chave existir. So cobre `fill`/`stroke` de no e de `subgraph` —
+`linkStyle` (cor de linha) e cor de texto de label continuam sempre com a
+cor personalizada, se houver, nao importa esta chave.
+RISCO: o mecanismo (ver comentario de `buildMermaidColorCss` em
+`script.js`) depende de como o Mermaid aplica essas cores no SVG hoje — um
+detalhe interno, nao documentado, que pode mudar numa atualizacao de
+`lib\mermaid.min.js`. Se quebrar, o sintoma e cor errada SEM erro nenhum
+(destaque que devia aparecer some, ou aparece onde nao devia); a chave
+existe exatamente pra isso — voltar pra `0` recupera o comportamento antigo
+(sempre confiavel) ate investigar.
+
 **Cor por forma do no** — cada forma do Mermaid vira uma tag SVG diferente,
 e so da pra isolar cor por tag, nao por forma exata:
 
@@ -460,15 +524,18 @@ e so da pra isolar cor por tag, nao por forma exata:
 | `{Decisao}`, `{{Hexagono}}`, `[[Sub-rotina]]`, `>Assincrono]` | `<polygon>` | `--polygon*` — os 4 saem sempre com a mesma cor entre si |
 
 **Limitacao conhecida: subgrafo aninhado** (`subgraph` dentro de outro
-`subgraph`) — testado e confirmado que o MDviu nao consegue destacar o de
-dentro do de fora sozinho: o Mermaid da a MESMA classe CSS pra qualquer
-nivel de aninhamento, e no SVG gerado os subgraph nao ficam aninhados na
-arvore DOM (ficam lado a lado, so posicionados por coordenada pra parecer
-visualmente um dentro do outro) — um seletor CSS nao tem como distinguir
-"o de dentro" do "o de fora". Pra isso, o jeito e o PROPRIO autor do
-fluxograma escrever, no bloco mermaid, linhas `style <id> fill:#...,`
-`stroke:#...` pra cada subgraph (ex.: `style Docker fill:#c8e6c9`) — ai
-sim cada um sai com a cor que o texto pedir, independente do MDviu.
+`subgraph`) — testado e confirmado que `--clusterBkg`/`--clusterBorder`
+sozinhos nao conseguem destacar o de dentro do de fora: o Mermaid da a
+MESMA classe CSS pra qualquer nivel de aninhamento, e no SVG gerado os
+subgraph nao ficam aninhados na arvore DOM (ficam lado a lado, so
+posicionados por coordenada pra parecer visualmente um dentro do outro) —
+um seletor CSS nao tem como distinguir "o de dentro" do "o de fora". Pra
+isso, o jeito e o PROPRIO autor do fluxograma escrever, no bloco mermaid,
+uma linha `style <id> fill:#...,stroke:#...` pra cada subgraph que quiser
+destacar (ex.: `style Docker fill:#c8e6c9`) — com
+`RespeitarEstiloDoDiagrama=1` (padrao, ver acima), essa cor explicita vence
+a `--clusterBkg` e aparece do jeito que o texto pediu; os demais subgraph,
+sem `style` proprio, continuam com `--clusterBkg`.
 
 ## Destaque de sintaxe em blocos de codigo
 
@@ -477,10 +544,11 @@ via highlight.js (ver [Bibliotecas de terceiros](#bibliotecas-de-terceiros)),
 build completo — todas as linguagens da lib, inclusive `delphi`/`pascal` e
 `vbscript-html` (alias `asp`).
 
-- **Liga/desliga**: constante `ENABLE_SYNTAX_HIGHLIGHT` no topo do
-  `lib\script.js` — sem interface pra isso, so trocar o valor e recompilar.
-  Desligado (ou linguagem nao reconhecida pela lib), o bloco volta a aparecer
-  sem cor, como antes dessa funcionalidade existir.
+- **Liga/desliga**: `MDviu.ini [Geral] DestaqueSintaxe` (`1` = padrao, sem
+  precisar recompilar — `BuildShellAndNavigate` troca a constante
+  `ENABLE_SYNTAX_HIGHLIGHT` dentro do `script.js` embutido antes de injetar
+  na pagina). Desligado (ou linguagem nao reconhecida pela lib), o bloco
+  volta a aparecer sem cor, como antes dessa funcionalidade existir.
 - **Tema claro/escuro**: cada CSS em `styles\` declara, perto do topo, uma
   variavel `--mdviu-theme: light;` ou `--mdviu-theme: dark;` dentro de um
   `:root { }`. A funcao `setStyle()` do `script.js` le essa variavel a cada
@@ -568,6 +636,26 @@ abre como imagem sempre, seja por link, "Abrir..." ou arrastar — o check de
 imagem em `RenderCurrentFile` roda antes do highlight de codigo-fonte. Arquivo
 muito grande (ex.: `.log` de dezenas de MB) deixa a abertura lenta: o texto
 inteiro vai pro WebView2 e o highlight colore tudo de uma vez.
+
+**`Dockerfile`** (sem extensao nenhuma, so pelo NOME do arquivo — unico caso
+reconhecido assim, nao pela tabela acima) tambem abre com highlight
+(`dockerfile`, ja incluido em `lib\highlight.min.js`). Sem este caso
+especial, caia no fallback de Markdown (abaixo) — e como `#` tambem e
+cabecalho em Markdown, toda linha de comentario do Dockerfile (`# algo`)
+virava titulo `<h1>` por acidente.
+
+**JSON e XML sem quebra de linha** (comum em export de API/sistema, ou numa
+nota fiscal eletronica) sao reformatados automaticamente ANTES do highlight
+(`prettyPrintJson`/`prettyPrintXml` em `script.js`) — so pra ficar legivel,
+sem mudar o arquivo no disco (e so visualizacao). JSON usa `JSON.parse`/
+`stringify` nativo; XML usa `DOMParser`/`XMLSerializer` nativo (zero
+biblioteca nova nos dois casos). Conteudo invalido (JSON ou XML malformado)
+mostra o texto original sem reformatar, nunca trava a pagina. Limitacao
+conhecida do XML: um comentario ou `CDATA` que tenha `><` dentro do proprio
+conteudo pode ganhar uma quebra de linha indevida ali — cosmetico, aceito
+pela simplicidade do metodo (reserializa o XML inteiro numa linha so,
+garantindo escapagem correta, e so DEPOIS quebra linha por cima a partir
+das fronteiras entre tags).
 
 Extensao fora dessa lista (inclusive `.md`) continua sendo tratada como
 Markdown, igual sempre foi.

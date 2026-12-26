@@ -1,6 +1,6 @@
 /* Cores personalizadas do fluxograma Mermaid (ver secao "Fluxograma mermaid"
    em MDviu.md). Ligar/desligar fica no MDviu.ini, secao [Mermaid]
-   (Enabled/CustomColors) — aqui so entram as cores em si.
+   (Ativo/CoresPersonalizadas) — aqui so entram as cores em si.
 
    IMPORTANTE: as variaveis abaixo (--primaryColor, --lineColor etc.) sao
    NOMES CUSTOMIZADOS deste programa, nao variaveis que o proprio Mermaid le.
@@ -21,7 +21,7 @@
    variaveis de forma logo abaixo, em cada secao:
      --background, --primaryColor, --primaryBorderColor, --primaryTextColor,
      --lineColor, --edgeLabelBackground, --edgeLabelTextColor, --clusterBkg,
-     --clusterBorder
+     --clusterBorder, --clusterTextColor
 
    Cor por FORMA do no — sobrepoe as cores do tema acima, so pra essa forma.
    So cilindro (bloco de banco de dados, "[(texto)]") e circulo ("((texto))")
@@ -40,10 +40,11 @@
     --lineColor: #000000;
     /*Labels sobre setas*/
     --edgeLabelBackground: #f7f7f7;
-    --edgeLabelTextColor: #0000c0;
+    --edgeLabelTextColor: #8020ff;
     /*Blocos Externos (subgraph)*/
-    --clusterBkg: ;
-    --clusterBorder: #000000;
+    --clusterBkg: #f7f7ff;
+    --clusterBorder: #000040;
+    --clusterTextColor: #0000d0;
     /*Default para blocos*/
     --primaryColor: #f7f7f7;
     --primaryBorderColor: #404040;
@@ -70,10 +71,11 @@
     --lineColor: #ffffff;
     /*Labels sobre setas*/
     --edgeLabelBackground: #272727;
-    --edgeLabelTextColor: #c0c0ff;
+    --edgeLabelTextColor: #c0a0ff;
     /*Blocos Externos (subgraph)*/
     --clusterBkg: #202030;
     --clusterBorder: #f0f0f0;
+    --clusterTextColor: #8080ff;
     /*Default para blocos*/
     --primaryColor: #303030;
     --primaryBorderColor: #e0e0e0;

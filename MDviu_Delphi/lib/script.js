@@ -35,7 +35,19 @@ const ENABLE_MERMAID = true;
         // centralizado, com rolagem horizontal propria se for mais largo que
         // a tela (em vez de estourar o layout da pagina).
         ".mdviu-mermaid-rendered{text-align:center;overflow-x:auto;margin:1em 0}" +
-        ".mdviu-mermaid-rendered svg{max-width:100%}";
+        ".mdviu-mermaid-rendered svg{max-width:100%}" +
+        // Dica do "click <id> \"destino\" \"dica\"" (ver MDviu.md): o proprio
+        // Mermaid cria essa <div> (classe "mermaidTooltip") e a mostra/esconde
+        // no mouseover/mouseout, mas gera a regra de estilo dela PRESA ao id
+        // unico do diagrama (#mdviu-mermaid-N div.mermaidTooltip{...}) — so que
+        // a <div> fica solta no <body>, fora desse escopo, entao aquela regra
+        // nunca bate e a dica sai sem caixa nenhuma (testado). Regra fixa aqui
+        // (sem escopo de id, vale pra qualquer diagrama) com as MESMAS cores
+        // que o Mermaid usaria — so repete o que ja seria o visual dele.
+        ".mermaidTooltip{position:absolute;text-align:center;max-width:200px;" +
+        "padding:4px 8px;font-family:\"Segoe UI\",Calibri,Arial,sans-serif;" +
+        "font-size:12px;color:#333;background:#f9ffec;border:1px solid #aaaa33;" +
+        "border-radius:3px;pointer-events:none;z-index:100}";
     document.head.appendChild(style);
 })();
 
@@ -190,6 +202,14 @@ md.inline.ruler.before("emphasis", "mark_delim", markDelimTokenize);
 md.inline.ruler.before("emphasis", "mark_tag", markTagTokenize);
 md.inline.ruler2.before("emphasis", "mark_delim", markDelimPostprocess);
 
+// Link com protocolo (http(s):, mailto: etc.) = externo; sem protocolo
+// (relativo, ex.: "outro.md") = interno, resolvido pelo Delphi. Usado tanto
+// pro link do proprio Markdown quanto pro clique dentro de um fluxograma
+// Mermaid (ver listener de "click" mais abaixo) — mesma regra pros dois.
+function isExternalHref(href) {
+    return /^([a-z]+:)?\/\//i.test(href) || /^mailto:/i.test(href);
+}
+
 // Classifica cada link como interno ou externo (ver secao 4 do style.css)
 const defaultLinkOpen =
     md.renderer.rules.link_open ||
@@ -201,7 +221,7 @@ md.renderer.rules.link_open = function (tokens, idx, options, env, self) {
     const token = tokens[idx];
     const hrefIndex = token.attrIndex("href");
     const href = hrefIndex >= 0 ? token.attrs[hrefIndex][1] : "";
-    const isExternal = /^([a-z]+:)?\/\//i.test(href) || /^mailto:/i.test(href);
+    const isExternal = isExternalHref(href);
 
     token.attrJoin("class", isExternal ? "external-link" : "internal-link");
     if (isExternal) {
@@ -500,11 +520,14 @@ function renderMD(text, filename, allowHtml, fullPath, isBack) {
 // Chamado pelo Delphi (ExecuteScript) uma vez so, logo depois de carregar
 // lib\mermaid.min.js, com o texto bruto de lib\mermaid.css (duas secoes,
 // [data-mdviu-theme="light"]/[data-mdviu-theme="dark"], com as variaveis CSS
-// customizadas tipo --primaryColor, --lineColor etc. — ver esse arquivo).
-// So injeta um <style> com esse texto; quem LE essas variaveis pra montar o
-// CSS de verdade (contra os seletores do SVG do Mermaid) e buildMermaidColorCss,
-// chamada a cada desenho por renderMermaidBlocks().
-function injectMermaidColorsCss(cssText) {
+// customizadas tipo --primaryColor, --lineColor etc. — ver esse arquivo) e
+// com MDviu.ini [Mermaid] RespeitarEstiloDoDiagrama (ver uMain.pas). So
+// injeta um <style> com esse texto e guarda a flag; quem LE as variaveis pra
+// montar o CSS de verdade (contra os seletores do SVG do Mermaid) e
+// buildMermaidColorCss, chamada a cada desenho por renderMermaidBlocks().
+let mermaidRespeitaEstilo = true;
+
+function injectMermaidColorsCss(cssText, respeitaEstiloDoDiagrama) {
     let varsEl = document.getElementById("mdviu-mermaid-vars");
     if (!varsEl) {
         varsEl = document.createElement("style");
@@ -512,6 +535,7 @@ function injectMermaidColorsCss(cssText) {
         document.head.appendChild(varsEl);
     }
     varsEl.textContent = cssText || "";
+    mermaidRespeitaEstilo = !!respeitaEstiloDoDiagrama;
 }
 
 // Le as variaveis customizadas (--primaryColor, --lineColor etc., injetadas
@@ -538,6 +562,23 @@ function buildMermaidColorCss() {
         if (value) rules.push(selector + "{" + prop + ":" + value + " !important}");
     };
 
+    // RespeitarEstiloDoDiagrama (MDviu.ini [Mermaid], ver uMain.pas): o
+    // Mermaid sempre poe um atributo style="" no rect/circle/polygon/path de
+    // cada no e no rect de cada cluster, vazio quando NAO ha "style X ..."
+    // explicito no bloco ```mermaid, preenchido quando ha. Juntando esse
+    // seletor ao nosso, nossa regra (ainda !important) so pega quem ta vazio
+    // — quem o diagrama (seu ou de terceiros) coloriu a mao fica de fora,
+    // com a cor que ele mesmo escreveu. "classDef"/":::" nao usa esse
+    // atributo, mas ja fica de fora sozinho: o Mermaid gera aquela regra
+    // tambem com !important e seletor por id unico do diagrama, que sempre
+    // vence o nosso seletor generico em especificidade.
+    // RISCO (ver comentario da chave em uMain.pas): isso depende do Mermaid
+    // continuar preenchendo esse atributo do jeito de hoje — se parar, o
+    // sintoma e cor errada sem aviso nenhum, nao um erro. So cobre fill/
+    // stroke de no e de cluster (o que foi testado) — "linkStyle" (linha) e
+    // cor de texto de label NAO entram aqui, continuam sempre !important.
+    const NS = mermaidRespeitaEstilo ? ':is([style=""],:not([style]))' : "";
+
     const background = v("background");
     if (background) rules.push(".mdviu-mermaid-rendered{background:" + background + "}");
 
@@ -545,9 +586,9 @@ function buildMermaidColorCss() {
     // overrides por forma (shapeSelectors abaixo) entram DEPOIS no mesmo
     // array, pra ganhar de empate de especificidade CSS (mesmo seletor:
     // classe + tag) quando o usuario configurar as duas coisas.
-    const anyShape = ".mdviu-mermaid-rendered .node rect,.mdviu-mermaid-rendered .node circle," +
-        ".mdviu-mermaid-rendered .node ellipse,.mdviu-mermaid-rendered .node polygon," +
-        ".mdviu-mermaid-rendered .node path";
+    const anyShape = [".node rect", ".node circle", ".node ellipse", ".node polygon", ".node path"]
+        .map((s) => ".mdviu-mermaid-rendered " + s + NS)
+        .join(",");
     push(anyShape, "fill", v("primaryColor"));
     push(anyShape, "stroke", v("primaryBorderColor"));
     push(".mdviu-mermaid-rendered .node .nodeLabel", "color", v("primaryTextColor"));
@@ -564,17 +605,24 @@ function buildMermaidColorCss() {
     }
     push(".mdviu-mermaid-rendered .edgeLabel", "color", v("edgeLabelTextColor"));
 
-    push(".mdviu-mermaid-rendered .cluster rect", "fill", v("clusterBkg"));
-    push(".mdviu-mermaid-rendered .cluster rect", "stroke", v("clusterBorder"));
+    push(".mdviu-mermaid-rendered .cluster rect" + NS, "fill", v("clusterBkg"));
+    push(".mdviu-mermaid-rendered .cluster rect" + NS, "stroke", v("clusterBorder"));
+    // Titulo do subgraph: o Mermaid poe a cor explicita de "style X color:..."
+    // no proprio <span>/<p> do rotulo (confirmado na pratica), por isso o
+    // mesmo NS serve aqui tambem — sem "style" nenhum (ausente ou vazio) por
+    // padrao, diferente do rect acima (que sai sempre com style="" mesmo sem
+    // customizacao).
+    push(".mdviu-mermaid-rendered .cluster-label span" + NS +
+        ",.mdviu-mermaid-rendered .cluster-label p" + NS, "color", v("clusterTextColor"));
 
     // Por forma: so cilindro (path) e circulo (circle) saem isolados de
     // verdade — retangulo/estadio dividem a tag "rect" entre si, e
     // losango/hexagono/sub-rotina dividem "polygon" (ver MDviu.md).
     const shapeSelectors = {
-        rect: ".mdviu-mermaid-rendered .node rect",
-        circle: ".mdviu-mermaid-rendered .node circle",
-        polygon: ".mdviu-mermaid-rendered .node polygon",
-        path: ".mdviu-mermaid-rendered .node path",
+        rect: ".mdviu-mermaid-rendered .node rect" + NS,
+        circle: ".mdviu-mermaid-rendered .node circle" + NS,
+        polygon: ".mdviu-mermaid-rendered .node polygon" + NS,
+        path: ".mdviu-mermaid-rendered .node path" + NS,
     };
     for (const shape in shapeSelectors) {
         push(shapeSelectors[shape], "fill", v(shape + "Fill"));
@@ -648,9 +696,74 @@ function renderMermaidBlocks() {
 // .pas. Mostra o arquivo inteiro como UM bloco de codigo (sem passar pelo
 // markdown-it — nao faz sentido interpretar "==", "_", tabela etc. dentro de
 // codigo-fonte).
+
+// JSON sem quebra de linha (comum em export de API/sistema) vira ilegivel
+// numa linha so. JSON.parse/stringify sao nativos do proprio motor JS —
+// zero biblioteca nova. JSON invalido: devolve o texto original sem mexer
+// (nunca trava a pagina por causa disso).
+function prettyPrintJson(text) {
+    try {
+        return JSON.stringify(JSON.parse(text), null, 2);
+    } catch (e) {
+        return text;
+    }
+}
+
+// XML sem quebra de linha (comum em nota fiscal eletronica e troca de dados
+// entre sistemas) vira ilegivel igual o JSON acima. DOMParser/XMLSerializer
+// sao nativos do proprio navegador (Chromium/WebView2) — zero biblioteca
+// nova. XML invalido (erro de parsing): devolve o texto original sem mexer.
+//
+// Estrategia: 1) faz o navegador analisar e reserializar o XML inteiro
+// numa linha so (XMLSerializer) — garante que toda a escapagem de texto/
+// atributo (&, <, >, aspas) sai correta, sem eu ter que reimplementar isso
+// na mao; 2) so DEPOIS quebra linha/indenta esse resultado (ja valido) por
+// cima, com uma regra simples: toda fronteira "tag fechando, tag abrindo"
+// (">" seguido de "<") vira quebra de linha, e a profundidade sobe/desce
+// conforme abre/fecha tag. "<a>valor</a>" sem tag aninhada dentro fica numa
+// linha so (nao quebra entre a tag e o texto) — assim evita indentar demais
+// um elemento simples de valor unico.
+// LIMITACAO CONHECIDA: um comentario ou CDATA que tenha "><" dentro do
+// proprio conteudo pode ganhar uma quebra de linha indevida ali — cosmetico
+// (isto e so visualizacao, nunca e gravado de volta no arquivo), aceito
+// pela simplicidade do metodo.
+function prettyPrintXml(text) {
+    let flat;
+    try {
+        const doc = new DOMParser().parseFromString(text, "application/xml");
+        if (doc.querySelector("parsererror")) return text;
+        flat = new XMLSerializer().serializeToString(doc);
+    } catch (e) {
+        return text;
+    }
+
+    const lines = flat.replace(/>\s*</g, ">\n<").split("\n");
+    const INDENT = "  ";
+    let depth = 0;
+    const out = [];
+    for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (line === "") continue;
+
+        const isClosingTag = /^<\//.test(line);
+        const isSelfClosing = /\/>$/.test(line) || /^<\?.*\?>$/.test(line) ||
+            /^<!--[\s\S]*-->$/.test(line) || /^<!\[CDATA\[[\s\S]*\]\]>$/.test(line);
+        // "<tag>valor</tag>" inteiro (sem outra tag dentro) — fica numa linha so.
+        const isOpenValueCloseInOne = /^<([a-zA-Z_][\w.-]*)(\s[^>]*)?>[^<]*<\/\1>$/.test(line);
+
+        if (isClosingTag) depth = Math.max(0, depth - 1);
+        out.push(INDENT.repeat(depth) + line);
+        if (!isClosingTag && !isSelfClosing && !isOpenValueCloseInOne) depth++;
+    }
+    return out.join("\n");
+}
+
 function renderSource(text, filename, fullPath, isBack, lang) {
     const anchor = pendingScrollAnchor;
     pendingScrollAnchor = null;
+
+    if (lang === "json") text = prettyPrintJson(text);
+    else if (lang === "xml") text = prettyPrintXml(text);
 
     if (ENABLE_SYNTAX_HIGHLIGHT && window.hljs && window.hljs.getLanguage(lang)) {
         contentEl.innerHTML = '<pre><code class="hljs">' +
@@ -712,15 +825,30 @@ window.addEventListener("drop", (e) => {
 // clique e avisa o Delphi, que resolve o caminho e decide mesma janela ou nova
 // (caixinha "Nova janela"). Ancora pra mesma pagina (#...) o proprio navegador
 // ja resolve sozinho, nao precisa de nada daqui.
+//
+// Tambem cobre o link de um fluxograma Mermaid ("click <id> \"destino\" ..." —
+// sintaxe padrao do proprio Mermaid, nao so dos diagramas que o usuario
+// escrever): o <a> que ele desenha no SVG usa xlink:href (SVG antigo), nao
+// href, e nao ganha a classe "external-link" (essa so o link_open acima
+// aplica, pro link do Markdown) — sem ler as duas coisas aqui, o clique nem
+// seria interceptado, e o WebView2 navegaria a JANELA INTEIRA pra aquela URL
+// (testado: sem isso, "defaultPrevented" fica false e nada do bloco abaixo
+// roda). isExternalHref decide interno (abre como .md relativo, igual
+// sempre) ou externo (nova janela — mesmo mecanismo do link_open: o Delphi
+// intercepta via NewWindowRequested e abre no navegador padrao do Windows).
 document.addEventListener("click", (e) => {
     const link = e.target.closest("a");
     if (!link) return;
 
-    const href = link.getAttribute("href") || "";
+    const href = link.getAttribute("href") || link.getAttribute("xlink:href") || "";
     if (href === "" || href.charAt(0) === "#") return;
     if (link.classList.contains("external-link")) return;
 
     e.preventDefault();
+    if (isExternalHref(href)) {
+        window.open(href, "_blank");
+        return;
+    }
     if (window.chrome && window.chrome.webview) {
         window.chrome.webview.postMessage(JSON.stringify({ href: href }));
     }
