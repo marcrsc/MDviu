@@ -739,6 +739,17 @@ begin
     else
     begin
       MdText := TFile.ReadAllText(FCurrentMDPath);
+
+      // ".mmd" (fonte de fluxograma Mermaid "pura", sem cercamento nenhum —
+      // convencao usada por outras ferramentas Mermaid) — embrulha num
+      // cercamento ```mermaid sintetico, pra cair no mesmo mecanismo que ja
+      // desenha blocos ```mermaid dentro de um .md comum
+      // (ContainsMermaidFence/renderMermaidBlocks mais abaixo). Sem isso,
+      // aparecia so como texto corrido (nao bate em nenhuma linguagem de
+      // LanguageForExtension), sem desenho nenhum.
+      if SameText(ExtractFileExt(FCurrentMDPath), '.mmd') then
+        MdText := '```mermaid' + sLineBreak + MdText + sLineBreak + '```';
+
       // Extensao reconhecida (ver LanguageForExtension) e diferente de .md —
       // trata o arquivo inteiro como codigo-fonte (highlight.js), nao Markdown.
       // Cobre tanto o botao "Abrir..." quanto clicar num link local pra esse

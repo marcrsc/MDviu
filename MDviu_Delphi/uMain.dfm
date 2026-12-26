@@ -361,8 +361,8 @@ object FormMain: TFormMain
       'dpk;*.inc;*.html;*.htm;*.js;*.ts;*.css;*.php;*.asp;*.json;*.xml;' +
       '*.dproj;*.groupproj;*.config;*.manifest;*.xsd;*.xsl;*.yml;' +
       '*.yaml;*.ini;*.toml;*.sql;*.bat;*.cmd;*.ps1;*.sh;*.py;*.pyw;*.vb' +
-      's;*.vb;*.cs;*.java;*.cpp;*.h;*.txt;*.log;*.csv;*.diff;*.patch|To' +
-      'dos os arquivos|*.*'
+      's;*.vb;*.cs;*.java;*.cpp;*.h;*.txt;*.log;*.csv;*.diff;*.patch;*.' +
+      'mmd|Todos os arquivos|*.*'
     Title = 'Abrir arquivo Markdown'
     Left = 120
     Top = 72

@@ -26,7 +26,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  subgraph OUT[Fora]
+  subgraph OUT[subgraph OUT]
     A[Função] -->|rótulo| B[(Banco)]
     B --> C((Círculo))
     C --> D{Decisão}
@@ -90,7 +90,7 @@ flowchart TB
   EQ["Equipe de produção<br/>navegador"]
   META["Meta e proxies WebShare<br/>internet"]
 
-  subgraph S07["serv07 · Linux"]
+  subgraph S07["<b>SERV07</b> · Linux"]
     subgraph APP["Docker do app"]
       WEB["ads_app<br/>site e API, porta 8100"]
       AG["ads_scheduler<br/>agendador"]
@@ -102,27 +102,32 @@ flowchart TB
     HD[("/dados/ads_meta<br/>vídeos e imagens")]
   end
 
-  subgraph A72["AP72 · Windows, sessão aberta do usuário ap72"]
+  subgraph A72["<b>AP72</b> · Windows<br>Sessão aberta do usuário ap72"]
     WK["14 workers Python, um por janela<br/>captura, mídia, imagem,<br/>avatar, exportação, controle"]
     PF["Perfis do Facebook<br/>logados no disco local"]
   end
 
-  subgraph S01["serv01 · Windows"]
+  subgraph S01["<b>SERV01</b> · Windows"]
     OLD[("Biblioteca_Meta<br/>mídia antiga")]
     PECA[("AutoArqCad<br/>peças aprovadas")]
     API["Login e CadPeca"]
   end
 
-  EQ -->|"6 revisa"| WEB
-  AG -->|"1 cria tarefas"| MQ
-  MQ <-->|"2 entrega e recebe tarefas"| WK
+  EQ -->|"[6] revisa"| WEB
+  AG -->|"[1] cria tarefas"| MQ
+  MQ <-->|"[2] entrega e recebe tarefas"| WK
   PF --- WK
-  WK <-->|"3 busca anúncios"| META
-  WK -->|"4 grava dados"| PG
-  WK -->|"5 grava arquivos pela rede"| HD
+  WK <-->|"[3] busca anúncios"| META
+  WK -->|"[4] grava dados"| PG
+  WK -->|"[5] grava arquivos pela rede"| HD
   WEB <--> PG
   WEB -->|"lê"| HD
   WEB -->|"lê"| OLD
-  WEB -->|"7 cadastra peça"| API
-  WEB -->|"8 grava arquivos"| PECA
+  WEB -->|"[7] cadastra peça"| API
+  WEB -->|"[8] grava arquivos"| PECA
+
+  classDef docker fill:#fff,stroke:#000
+  class BASE,APP docker
 ```
+
+---

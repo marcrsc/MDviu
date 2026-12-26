@@ -402,6 +402,13 @@ bloco esta marcado como `mermaid`, quem decide o tipo e o proprio texto.
 - **Liga/desliga**: `MDviu.ini [Mermaid] Ativo` (`1` = padrao). Desligado,
   ou se o fluxograma tiver erro de sintaxe, o bloco so continua aparecendo
   como codigo — nunca quebra a pagina.
+- **Arquivo `.mmd`** (fonte de fluxograma Mermaid "pura", sem cercamento —
+  convencao usada por outras ferramentas Mermaid): abre direto como
+  desenho, igual um `.md` com um bloco `` ```mermaid `` so. `RenderCurrentFile`
+  embrulha o conteudo cru num cercamento sintetico antes de mandar pro
+  mesmo mecanismo de sempre — nao e extensao de `LanguageForExtension`
+  (continua fora daquela tabela), mas entra no filtro "Codigo-fonte e
+  texto" do botao "Abrir..." (`uMain.dfm`).
 - **Carregamento sob demanda**: `lib\mermaid.min.js` (~3 MB) NAO fica
   embutido na pagina inicial (`BuildShellAndNavigate`) feito as outras
   bibliotecas — o `NavigateToString` do WebView2 tem um teto de 2 MB pro
