@@ -20,6 +20,7 @@ construido em Delphi (RAD Studio 37.0) usando `TEdgeBrowser` (WebView2).
 - [Quebras de linha](#quebras-de-linha)
 - [Imagens](#imagens)
 - [Fluxograma mermaid](#fluxograma-mermaid)
+- [Equacoes](#equacoes)
 - [Destaque de sintaxe em blocos de codigo](#destaque-de-sintaxe-em-blocos-de-codigo)
 - [Abrir codigo fonte direto](#abrir-codigo-fonte-direto)
 - [Copiar bloco de codigo](#copiar-bloco-de-codigo)
@@ -61,6 +62,8 @@ Todos estes arquivos moram ao lado de `MDviu.exe` e sao obrigatorios:
 | `lib\index.css` | Visual fixo do indice automatico (ver [Indice automatico](#indice-automatico)) — mesmo motivo, fica em `lib\`, nao em `styles\` |
 | `lib\mermaid.min.js` | Desenha fluxograma Mermaid (ver [Fluxograma mermaid](#fluxograma-mermaid)) — so e lido do disco se o MDviu.ini tiver Mermaid ligado E o arquivo aberto tiver um bloco desses; sem ele (ou com Mermaid desligado), o bloco so continua aparecendo como codigo, sem travar nem avisar erro |
 | `lib\mermaid.css` | Cores personalizadas do fluxograma Mermaid (ver [Cores personalizadas](#cores-personalizadas)) — mesma condicao do `mermaid.min.js` acima pra ser lido; sem ele (ou com `CoresPersonalizadas=0`), o fluxograma sai com a cor padrao do Mermaid |
+| `lib\katex.min.js` / `lib\mhchem.min.js` / `lib\texmath.js` | Renderiza formula matematica (e quimica, via mhchem) em LaTeX (ver [Equacoes](#equacoes)) — so sao lidos do disco se o MDviu.ini tiver Matematica ligada E o arquivo aberto tiver alguma sintaxe de equacao; sem eles (ou com Matematica desligada), a formula so continua aparecendo como texto cru, sem travar nem avisar erro |
+| `lib\katex.css` | Estilo e fontes (embutidas em base64) da formula matematica — mesma condicao dos tres acima pra ser lido |
 | `styles\*.css` | Um arquivo por estilo disponivel na combo "Estilo" |
 
 **Opcional** (nao obrigatorio — sem ele, o programa usa os valores padrao):
@@ -88,14 +91,16 @@ comportamento padrao normalmente.
 | `Mermaid` | `Ativo` | `1` | Liga/desliga a renderizacao de fluxograma Mermaid — ver [Fluxograma mermaid](#fluxograma-mermaid) |
 | `Mermaid` | `CoresPersonalizadas` | `1` | Liga as cores de `lib\mermaid.css` (todas opcionais, nenhuma preenchida por padrao) — ver [Cores personalizadas](#cores-personalizadas) |
 | `Mermaid` | `RespeitarEstiloDoDiagrama` | `1` | Uma cor explicita escrita no proprio bloco `` ```mermaid `` (`style`/`classDef`/`linkStyle`) vence a nossa — ver [Cores personalizadas](#cores-personalizadas) |
+| `Matematica` | `Ativo` | `1` | Liga/desliga o reconhecimento de formula em LaTeX (`$...$`, `\(...\)` etc.) — ver [Equacoes](#equacoes) |
 | `Caixas` | `Janela` / `Html` / `Quebra` | `0` | Estado inicial das 3 caixinhas da barra de ferramentas (`1` = marcada) — ver [Barra de ferramentas e atalhos](#barra-de-ferramentas-e-atalhos). `Html` so afeta o arquivo aberto ao iniciar: continua resetando sozinha a cada arquivo diferente, por seguranca |
 
 ## Bibliotecas de terceiros
 
 Todas rodam 100% client-side dentro do WebView2 (sem rede em tempo de uso) —
 embutidas inline no HTML por `BuildShellAndNavigate` em `uMain.pas`, igual
-descrito em [Arquitetura](#arquitetura). **Excecao: Mermaid**, carregado a
-parte e so sob demanda — ver [Fluxograma mermaid](#fluxograma-mermaid).
+descrito em [Arquitetura](#arquitetura). **Excecao: Mermaid e KaTeX/texmath**,
+carregados a parte e so sob demanda — ver [Fluxograma mermaid](#fluxograma-mermaid)
+e [Equacoes](#equacoes).
 
 | Biblioteca | Versao | Site / onde baixar | Licenca |
 |---|---|---|---|
@@ -103,6 +108,9 @@ parte e so sob demanda — ver [Fluxograma mermaid](#fluxograma-mermaid).
 | highlight.js | 11.12.0 | <https://highlightjs.org/download> — build customizado com "Select all languages" (repositorio: <https://github.com/highlightjs/highlight.js>) | BSD-3-Clause |
 | Temas highlight.js ("Default" / "GitHub Dark") | 11.12.0 | Incluidos no mesmo build de `highlight.js` acima, pasta `styles/` do zip | BSD-3-Clause |
 | Mermaid | 10.9.8 | <https://mermaid.js.org> — build UMD via jsDelivr: `https://cdn.jsdelivr.net/npm/mermaid@10.9.8/dist/mermaid.min.js` (repositorio: <https://github.com/mermaid-js/mermaid>) | MIT |
+| KaTeX | 0.16.9 | <https://katex.org> — build minificado via jsDelivr: `https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js` (repositorio: <https://github.com/KaTeX/KaTeX>). `lib\katex.css` e o `katex.min.css` do mesmo build, com as fontes (`fonts/*.woff2`) embutidas em base64 direto no CSS — ver [Equacoes](#equacoes) | MIT |
+| mhchem (extensao do KaTeX) | 0.16.9 | Mesmo build do KaTeX acima: `https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/mhchem.min.js` — notacao quimica (`\ce{...}`), ver [Equacoes](#equacoes) | MIT |
+| markdown-it-texmath | 1.0.0 | <https://github.com/goessner/markdown-it-texmath> — plugin que reconhece a sintaxe matematica e chama o KaTeX pra desenhar | MIT |
 
 ## Arquitetura
 
@@ -543,6 +551,50 @@ destacar (ex.: `style Docker fill:#c8e6c9`) — com
 `RespeitarEstiloDoDiagrama=1` (padrao, ver acima), essa cor explicita vence
 a `--clusterBkg` e aparece do jeito que o texto pediu; os demais subgraph,
 sem `style` proprio, continuam com `--clusterBkg`.
+
+## Equacoes
+
+Formula matematica em LaTeX (a mesma sintaxe que ChatGPT, Claude, Gemini etc.
+usam quando a resposta e quantitativa) renderiza no lugar, integrada ao
+texto — util pra quem cola resposta de IA numa nota `.md`. Duas sintaxes
+reconhecidas, como se escreve em qualquer uma delas:
+
+- **Em linha** (dentro do paragrafo): `$formula$` ou `\(formula\)`.
+- **Em bloco** (centralizada, em linha propria): `$$formula$$` ou `\[formula\]`.
+
+Cobre o "modo matematico" do LaTeX: fracao (`\frac`), matriz/vetor
+(`\begin{pmatrix}...\end{pmatrix}`), somatorio, integral, limite, letra
+grega, sub/sobrescrito, simbolo de conjunto, equacao alinhada em varias
+linhas (`\begin{aligned}`/`\begin{align}`), e **notacao quimica** via
+`lib\mhchem.min.js` (extensao oficial do KaTeX — formula com estado fisico,
+seta de reacao/equilibrio, carga ionica, isotopo: `\ce{2H2(g) + O2(g) ->
+2H2O(l)}`, `\ce{N2 + 3H2 <=> 2NH3}`). NAO cobre LaTeX "documento completo"
+(secao, bibliografia, pacote de desenho tipo TikZ) — fora do escopo de uma
+nota em Markdown. Exemplo de cada caso em `testes/Teste_Equacao.md`.
+
+Formula mal formada (chave sem fechar, por exemplo) mostra a mensagem de
+erro do KaTeX em vermelho no lugar, sem travar o resto da pagina.
+
+**Configuracao** (`MDviu.ini [Matematica] Ativo`, default `1`): desliga o
+reconhecimento dessa sintaxe inteiro, se precisar.
+
+**Carregamento sob demanda** — mesma ideia do Mermaid (ver
+[Fluxograma mermaid](#fluxograma-mermaid)): `lib\katex.min.js` +
+`lib\mhchem.min.js` + `lib\texmath.js` + `lib\katex.css` (~680 KB ao todo) so
+sao lidos do disco e injetados quando o arquivo aberto realmente tem alguma
+equacao — os demais
+continuam abrindo sem esse custo. A deteccao (rapida, nao e uma analise
+completa) procura `$$`, `\[` ou `\(` em qualquer lugar do texto; **`$...$`
+sozinho (sem nenhum dos tres acima em outro ponto do mesmo arquivo) nao
+dispara a carga** — de proposito, pra nao carregar a biblioteca toda vez que
+o texto so menciona um preco (`R$ 50`, por exemplo) sem ter equacao nenhuma.
+Se o arquivo tiver pelo menos um dos tres, qualquer `$...$` solto no resto
+dele tambem passa a renderizar.
+
+`lib\katex.css` e o CSS oficial do KaTeX com as fontes (`fonts/*.woff2`)
+convertidas pra base64 e embutidas direto no arquivo — o mesmo motivo do
+`InlineLocalImages` em `uMain.pas`: o `NavigateToString` nao tem "pasta
+atual" no disco pra resolver um `url(fonts/...)` relativo.
 
 ## Destaque de sintaxe em blocos de codigo
 

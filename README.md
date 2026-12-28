@@ -37,9 +37,10 @@ MDviu nasceu de um estudo sobre como fazer um leitor de Markdown rapido de abrir
 com controle total do visual via CSS (como se cada elemento — titulos, tabela,
 links, blocos de codigo, destaques, regua horizontal — fosse estilizavel
 igual a uma pagina HTML comum). Tambem abre imagem (`.jpg`/`.png`/`.gif`/
-`.svg`/`.webp`/`.bmp`) direto, como um navegador, e renderiza fluxograma
-Mermaid (bloco ` ```mermaid `) com cor personalizavel. O programa foi
-desenvolvido com uso de IA.
+`.svg`/`.webp`/`.bmp`) direto, como um navegador, renderiza fluxograma
+Mermaid (bloco ` ```mermaid `) com cor personalizavel, e formula matematica
+em LaTeX (`$...$`, `\(...\)` etc.). O programa foi desenvolvido com uso de
+IA.
 
 O repositorio guarda dois apps:
 
@@ -73,7 +74,7 @@ So pra **rodar** o MDviu (Delphi) ja compilado:
   |---|---|
   | `MDviu.exe` | O programa (icone e estilo visual ja vem dentro dele) |
   | `WebView2Loader.dll` | Loader do WebView2 — sem ele o app nao abre |
-  | `lib\` | Scripts e estilos (markdown-it, highlight.js, Mermaid, script.js) |
+  | `lib\` | Scripts e estilos (markdown-it, highlight.js, Mermaid, KaTeX, script.js) |
   | `styles\*.css` | Estilos disponiveis na combo "Estilo" |
 
   Detalhe de cada um em
@@ -111,13 +112,15 @@ Parte do desenvolvimento (codigo, documentacao e testes) teve assistencia de
 IA (Claude, Anthropic) — ver os commits com `Co-Authored-By: Claude` no
 historico do Git.
 
-O app MDviu (Delphi) embute tres bibliotecas de terceiros, cada uma com sua
+O app MDviu (Delphi) embute seis bibliotecas de terceiros, cada uma com sua
 propria licenca permissiva — detalhes (versao, fonte, licenca) em
 [MDviu_Delphi/MDviu.md#bibliotecas-de-terceiros](MDviu_Delphi/MDviu.md#bibliotecas-de-terceiros):
 
 - [markdown-it](https://github.com/markdown-it/markdown-it) — MIT
 - [highlight.js](https://github.com/highlightjs/highlight.js) — BSD-3-Clause
 - [Mermaid](https://github.com/mermaid-js/mermaid) — MIT
+- [KaTeX](https://github.com/KaTeX/KaTeX) (com a extensao mhchem) — MIT
+- [markdown-it-texmath](https://github.com/goessner/markdown-it-texmath) — MIT
 
 ## Para continuar o projeto
 

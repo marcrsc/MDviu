@@ -89,6 +89,8 @@ type
     FMermaidRespeitaEstilo: Boolean; // MDviu.ini [Mermaid] RespeitarEstiloDoDiagrama — ver comentario abaixo
     FMermaidLoaded: Boolean;  // lib\mermaid.min.js ja injetado nesta janela (uma vez so, sob demanda)
     FExtensoesAbrirExterno: string; // MDviu.ini [Geral] AbrirExterno — lista separada por virgula, ver TryOpenExternally
+    FMathAtivo: Boolean;      // MDviu.ini [Matematica] Ativo — default True, ver RenderCurrentFile
+    FMathLoaded: Boolean;     // lib\katex.min.js/texmath.js ja injetados nesta janela (uma vez so, sob demanda)
     FStyleFileNames: TStringList; // nome de arquivo de cada item da combo, na mesma ordem/indice —
                                    // a combo mostra o nome sem "_DEF" (so estetica), o arquivo no disco mantem o sufixo
 
@@ -123,7 +125,7 @@ implementation
 // SObre
 procedure TFormMain.PanelTopClick(Sender: TObject);
 begin
-  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.2'#13'26/12/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13'(com IA)'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
+  Box('MDviu'#13#13'Visualizador de Markdown'#13#13'Versão 1.3'#13'28/12/2026'#13#13'Programa de '#13'Marcelo Carvalho'#13'(com IA)'#13#13'https://github.com/marcrsc/MDviu'#13'MIT License','Sobre','i');
 end;
 
 // Converte uma string Pascal num literal de string JS/JSON corretamente escapado
@@ -226,6 +228,20 @@ function ContainsMermaidFence(const AText: string): Boolean;
 begin
   Result := TRegEx.IsMatch(AText, '^[ \t]{0,3}(`{3,}|~{3,})[ \t]*mermaid\b',
     [roMultiLine, roIgnoreCase]);
+end;
+
+// Tem alguma formula matematica em LaTeX (ver "Equacoes" em MDviu.md)? So
+// deteccao rapida pra decidir se vale carregar lib\katex.min.js/texmath.js
+// (~650 KB) — nao precisa ser perfeita. So olha "$$...$$" (bloco),
+// "\[...\]" (bloco) e "\(...\)" (linha) — de proposito NAO conta "$...$"
+// sozinho aqui (texto comum com preco, tipo "R$ 50", teria toda hora um
+// falso positivo); se o arquivo tiver qualquer um dos tres acima, o plugin
+// e registrado com os dois conjuntos de delimitador (ver registerTexmath em
+// lib\script.js), entao "$...$" sozinho tambem passa a funcionar no mesmo
+// arquivo — so nao dispara a carga da biblioteca sozinho.
+function ContainsMathFence(const AText: string): Boolean;
+begin
+  Result := (Pos('$$', AText) > 0) or (Pos('\[', AText) > 0) or (Pos('\(', AText) > 0);
 end;
 
 // Le do CSS do estilo se ele e escuro (--mdviu-theme: dark) e a cor de fundo
@@ -360,6 +376,12 @@ begin
     // propria.
     FExtensoesAbrirExterno := ReadString('Geral', 'AbrirExterno',
       '.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp');
+
+    // Renderiza formula matematica em LaTeX (KaTeX) — default True. So
+    // carrega lib\katex.min.js/texmath.js (~650 KB) quando o arquivo aberto
+    // realmente tem alguma sintaxe de equacao (ver ContainsMathFence) —
+    // mesma ideia do Mermaid, pra nao pesar os arquivos que nao usam isso.
+    FMathAtivo := ReadBool('Matematica', 'Ativo', True);
 
     // Tamanho da janela — ausente do INI (0) mantem o tamanho do .dfm.
     // Posicao sempre centralizada (Position = poScreenCenter no .dfm), nunca
@@ -698,7 +720,7 @@ end;
 
 procedure TFormMain.RenderCurrentFile(AIsBack: Boolean);
 var
-  MdText, FileName, Css, Lang, MermaidCss: string;
+  MdText, FileName, Css, Lang, MermaidCss, KatexCss: string;
 begin
   try
     // Tem que capturar a posicao de rolagem ANTES de trocar o CSS — setStyle
@@ -795,6 +817,28 @@ begin
                 IfThen(FMermaidRespeitaEstilo, 'true', 'false') + ');');
           end;
           FMermaidLoaded := True;
+        end;
+
+        // Equacao matematica (KaTeX): diferente do Mermaid (pos-processado
+        // depois do render, ver renderMermaidBlocks abaixo), o markdown-it
+        // reconhece a equacao DURANTE o proprio renderMD — por isso o plugin
+        // (registerTexmath, em lib\script.js) precisa estar registrado ANTES
+        // da chamada de renderMD logo abaixo, nao depois.
+        if FMathAtivo and ContainsMathFence(MdText) and not FMathLoaded then
+        begin
+          EdgeBrowser1.ExecuteScript(ReadWebFile('lib\katex.min.js'));
+          // mhchem (notacao quimica, \ce{...} — ver "Equacoes" em MDviu.md):
+          // extensao oficial do KaTeX, registra os macros dela DIRETO no
+          // objeto global katex (ver lib\mhchem.min.js) — por isso entra
+          // depois do katex.min.js e antes do texmath.js, mas nao precisa de
+          // nenhuma chamada extra (texmath so manda o LaTeX cru pro KaTeX).
+          EdgeBrowser1.ExecuteScript(ReadWebFile('lib\mhchem.min.js'));
+          EdgeBrowser1.ExecuteScript(ReadWebFile('lib\texmath.js'));
+          KatexCss := ReadWebFile('lib\katex.css');
+          if KatexCss <> '' then
+            EdgeBrowser1.ExecuteScript('injectKatexCss(' + JsStringLiteral(KatexCss) + ');');
+          EdgeBrowser1.ExecuteScript('registerTexmath();');
+          FMathLoaded := True;
         end;
 
         MdText := InlineLocalImages(MdText);

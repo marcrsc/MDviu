@@ -47,7 +47,13 @@ const ENABLE_MERMAID = true;
         ".mermaidTooltip{position:absolute;text-align:center;max-width:200px;" +
         "padding:4px 8px;font-family:\"Segoe UI\",Calibri,Arial,sans-serif;" +
         "font-size:12px;color:#333;background:#f9ffec;border:1px solid #aaaa33;" +
-        "border-radius:3px;pointer-events:none;z-index:100}";
+        "border-radius:3px;pointer-events:none;z-index:100}" +
+        // Equacao em bloco (texmath, ver registerTexmath): <section> so
+        // existe no documento por causa disso (markdown-it/renderSource nao
+        // geram essa tag pra mais nada) — centraliza e da respiro vertical
+        // igual o fluxograma Mermaid, em vez de ficar colada no paragrafo.
+        "#content section{text-align:center;margin:1em 0;overflow-x:auto}" +
+        "#content section.eqno{text-align:left}";
     document.head.appendChild(style);
 })();
 
@@ -502,6 +508,42 @@ function toggleIndex() {
     } else {
         openIndex();
     }
+}
+
+// Chamado pelo Delphi (ExecuteScript) uma vez so, logo depois de carregar
+// lib\katex.min.js/texmath.js, com o texto bruto de lib\katex.css (fontes ja
+// embutidas em base64 — ver comentario de MDviu.md sobre isso, NavigateToString
+// nao tem "pasta atual" pra resolver url(fonts/...) relativo).
+function injectKatexCss(cssText) {
+    let katexCssEl = document.getElementById("mdviu-katex-css");
+    if (!katexCssEl) {
+        katexCssEl = document.createElement("style");
+        katexCssEl.id = "mdviu-katex-css";
+        document.head.appendChild(katexCssEl);
+    }
+    katexCssEl.textContent = cssText || "";
+}
+
+// Chamado pelo Delphi (ExecuteScript) uma vez so, depois de injetar
+// katex.min.js/texmath.js (ver RenderCurrentFile em uMain.pas) e ANTES do
+// renderMD que motivou a carga — diferente do Mermaid (pos-processado depois
+// do render), o markdown-it reconhece a equacao DURANTE o proprio render,
+// entao o plugin tem que estar registrado nele antes dessa chamada.
+// "dollars" ($...$/$$...$$) e "brackets" (\(...\)/\[...\]) juntos: cobre as
+// duas convencoes mais comuns de IA de chat (ver "Equacoes" em MDviu.md).
+// throwOnError:false: formula invalida mostra a mensagem de erro do KaTeX
+// em vermelho no lugar, em vez de travar o render (mesmo espirito do
+// mermaid.parse() antes do mermaid.render()).
+let texmathRegistered = false;
+
+function registerTexmath() {
+    if (texmathRegistered) return;
+    md.use(texmath, {
+        engine: katex,
+        delimiters: ["dollars", "brackets"],
+        katexOptions: { throwOnError: false },
+    });
+    texmathRegistered = true;
 }
 
 // Chamado pelo Delphi (ExecuteScript) com o texto do .md, o nome do arquivo,
